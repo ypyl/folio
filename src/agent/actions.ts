@@ -16,7 +16,14 @@
 // read at most, one string match, and one dispatch or one write.
 
 import type { Graph, IndexPage } from '../vault/index'
-import { isPagePath, resolveReferencePath } from '../vault/index'
+import {
+  boardName,
+  isBoardPath,
+  isPagePath,
+  kindOf,
+  resolveReferencePath,
+  stem,
+} from '../vault/index'
 import type { DraftStore } from '../editor/drafts'
 import type { Recurrence, ReminderRule } from '../vault/reminders'
 import { dayParts } from '../vault/dates'
@@ -66,6 +73,14 @@ export type AgentLinks = {
   backlinks: string[]
   forwardlinks: string[]
   unresolved: string[]
+}
+
+/** What the user is looking at, as a pointer: a name the surface's page tools
+ *  accept, the path it lives at, and its kind. Never the page's text. */
+export type AgentCurrent = {
+  ok: true
+  page: { name: string; path: string; kind: 'journal' | 'page' | 'board' } | null
+  today: string
 }
 
 export type AgentState = {
@@ -299,6 +314,20 @@ export function agentActions(deps: AgentDeps) {
         forwardlinks: forward.filter((row) => row.materialized).map((row) => row.title),
         unresolved: forward.filter((row) => !row.materialized).map((row) => row.title),
       }
+    },
+
+    /** What the user has open right now, named the way a tool call takes it. The
+     *  index's title is the app's own name; a path it does not hold (a board, or
+     *  a file the scan skips) falls back to the file's stem, and a board keeps
+     *  its own label. Nothing open is a successful answer, not a refusal: the
+     *  question has an answer, and today is useful on its own. */
+    current(): AgentCurrent {
+      const path = deps.openPath
+      if (!path) return { ok: true, page: null, today: deps.today }
+      const indexed = deps.graph?.pages.get(path)
+      const name = indexed ? indexed.title : isBoardPath(path) ? boardName(path) : stem(path)
+      const kind = isBoardPath(path) ? 'board' : kindOf(path)
+      return { ok: true, page: { name, path, kind }, today: deps.today }
     },
 
     /** Where the app is: the folder, the open page, today, and what is due. */

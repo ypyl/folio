@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.105.0 (2026-11-29)
+
+- an agent can ask what the user has open
+
 ## v0.104.0 (2026-11-29)
 
 - the agent tool surface ships in every build
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.87.7 (2026-11-11)
 
 - never let two flushes write the same page at once
-
-## v0.87.5 (2026-11-11)
-
-- read the folder again after a failed scan

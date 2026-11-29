@@ -101,6 +101,18 @@ export function agentTools(getDeps: () => AgentDeps | null): AgentTool[] {
       execute: runner(getDeps, 'state'),
     },
     {
+      name: 'current_page',
+      description:
+        "The page the user has open right now, in the screen's own terms: its name, path, and kind. Call this before reading when they say this page, the current page, or summarize this. Nothing is open when page is null.",
+      inputSchema: {
+        type: 'object',
+        properties: {},
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true },
+      execute: runner(getDeps, 'current'),
+    },
+    {
       name: 'open_note',
       description:
         'Open a page in the app, the way choosing it in the sidebar does. It changes no text; it shows the page.',

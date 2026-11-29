@@ -27,7 +27,7 @@ describe('registering the agent tools (add-webmcp-tools)', () => {
       agentTools(() => null),
       controller,
     )
-    expect(context.names()).toHaveLength(11)
+    expect(context.names()).toHaveLength(12)
     expect(context.names()).toContain('edit_note')
   })
 
@@ -75,7 +75,7 @@ describe('registering the agent tools (add-webmcp-tools)', () => {
       ),
     ).not.toThrow()
     // The rest of the surface still went in.
-    expect(registered).toHaveLength(11)
+    expect(registered).toHaveLength(12)
   })
 
   it('reads the interface from navigator where a preview build keeps it there', () => {
@@ -90,7 +90,7 @@ describe('registering the agent tools (add-webmcp-tools)', () => {
         agentTools(() => null),
         new AbortController(),
       )
-      expect(context.names()).toHaveLength(11)
+      expect(context.names()).toHaveLength(12)
     } finally {
       Reflect.deleteProperty(navigator, 'modelContext')
     }

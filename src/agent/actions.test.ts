@@ -408,6 +408,65 @@ describe('the agent actions: a marker is toggled by its text (agent-tools)', () 
   })
 })
 
+describe('the agent actions: the open page is answerable (agent-tools)', () => {
+  it('names the open page as a tool argument, with its path and kind', async () => {
+    const { deps: d } = deps({
+      graph: graphOf(page('pages/Revolut-credit-card.md', 'Revolut-credit-card', 'A card.\n')),
+      openPath: 'pages/Revolut-credit-card.md',
+    })
+    const result = await agentActions(d).current()
+    expect(result).toEqual({
+      ok: true,
+      page: { name: 'Revolut-credit-card', path: 'pages/Revolut-credit-card.md', kind: 'page' },
+      today: '2026-09-15',
+    })
+  })
+
+  it('names an open journal day as a journal, and the name reads it back', async () => {
+    const content = 'Today.\n'
+    const { deps: d } = deps({
+      graph: graphOf(page('journals/2026-09-15.md', '2026-09-15', content)),
+      openPath: 'journals/2026-09-15.md',
+      files: { 'journals/2026-09-15.md': content },
+    })
+    const current = await agentActions(d).current()
+    expect(current).toMatchObject({
+      page: { name: '2026-09-15', kind: 'journal' },
+      today: '2026-09-15',
+    })
+    // The name is the contract: read_note takes it and lands on the same file.
+    const read = await agentActions(d).read({ name: current.page!.name })
+    expect(read).toMatchObject({ ok: true, path: 'journals/2026-09-15.md', text: 'Today.\n' })
+  })
+
+  it('answers a board as a board, with the label the listing shows', async () => {
+    const { deps: d } = deps({ openPath: 'boards/Folio.excalidraw' })
+    const result = await agentActions(d).current()
+    // The Boards listing's own label, so two boards with one name in different
+    // folders still read differently (index.ts `boardName`).
+    expect(result).toMatchObject({
+      page: { kind: 'board', path: 'boards/Folio.excalidraw', name: 'Folio.excalidraw' },
+    })
+  })
+
+  it('says nothing is open rather than refusing, and still names today', async () => {
+    const { deps: d } = deps({ openPath: null, today: '2026-11-29' })
+    expect(await agentActions(d).current()).toEqual({ ok: true, page: null, today: '2026-11-29' })
+  })
+
+  it('carries the page pointer and none of its text', async () => {
+    const secret = 'the page body is not an answer'
+    const { deps: d } = deps({
+      graph: graphOf(page('pages/Ideas.md', 'Ideas', secret)),
+      openPath: 'pages/Ideas.md',
+      files: { 'pages/Ideas.md': secret },
+    })
+    const answer = await agentActions(d).current()
+    expect(JSON.stringify(answer)).not.toContain(secret)
+    expect(answer).not.toHaveProperty('text')
+  })
+})
+
 describe('the agent actions: reminders go through the app writer (agent-tools)', () => {
   it('adds a rule and leaves the earlier ones in order', async () => {
     const rules: ReminderRule[] = [

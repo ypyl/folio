@@ -10,6 +10,7 @@ const NAMES = [
   'read_note',
   'note_links',
   'app_state',
+  'current_page',
   'open_note',
   'create_note',
   'edit_note',
@@ -19,7 +20,14 @@ const NAMES = [
   'add_reminder',
 ] as const
 
-const READ_ONLY = ['search_notes', 'read_note', 'note_links', 'app_state', 'open_note']
+const READ_ONLY = [
+  'search_notes',
+  'read_note',
+  'note_links',
+  'app_state',
+  'current_page',
+  'open_note',
+]
 
 type Schema = {
   type?: string
@@ -120,7 +128,7 @@ describe('the tool surface reads the live app at call time (agent-tools)', () =>
   it('caps the read and search tools it advertises', () => {
     const read = tools_schema('read_note')
     expect(read.properties?.lines?.description).toContain('400')
-    expect(tools_names().length).toBe(11)
+    expect(tools_names().length).toBe(12)
     expect(MAX_SEARCH_ROWS).toBe(10)
     expect(MAX_READ_CHARS).toBeGreaterThan(0)
   })

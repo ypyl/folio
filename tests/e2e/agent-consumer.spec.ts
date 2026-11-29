@@ -58,7 +58,7 @@ test('a browser extension consumes the agent tool surface', async () => {
           () => (window as unknown as { __agentExt: { names: () => string[] } }).__agentExt.names().length,
         ),
       )
-      .toBe(11)
+      .toBe(12)
 
     // The agent creates a page of its own, then works with its tasks.
     const created = await page.evaluate(() =>

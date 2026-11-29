@@ -64,7 +64,7 @@ test('the app registers its tools with the browser’s own model context', async
       .poll(async () =>
         page.evaluate(() => (window as unknown as { __registered: string[] }).__registered.length),
       )
-      .toBe(11)
+      .toBe(12)
     expect(
       await page.evaluate(() => (window as unknown as { __registered: string[] }).__registered),
     ).toEqual([
@@ -72,6 +72,7 @@ test('the app registers its tools with the browser’s own model context', async
       'read_note',
       'note_links',
       'app_state',
+      'current_page',
       'open_note',
       'create_note',
       'edit_note',

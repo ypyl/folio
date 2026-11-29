@@ -3931,7 +3931,7 @@ describe('the agent tool surface (add-webmcp-tools)', () => {
     const context = installContext()
     const { unmount } = render(<App />)
     await openFixture()
-    await waitFor(() => expect(context.names()).toHaveLength(11))
+    await waitFor(() => expect(context.names()).toHaveLength(12))
     // Unmounting aborts the controller and retires every tool before the next
     // frame: the surface lives exactly as long as the app does.
     unmount()
