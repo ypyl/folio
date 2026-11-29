@@ -49,8 +49,6 @@ import { useVault } from './vault/useVault'
 import { createDemoVault, DEMO_ID, DEMO_NAME, DEMO_WELCOME_PATH } from './demo/content'
 import { useIndex } from './vault/useIndex'
 import { createSessionTrace, describeError } from './trace/session'
-import { features, experimentalFeatures } from './features'
-import { usePrerelease } from './prerelease'
 import { usePresentation } from './usePresentation'
 import { useDelayedFlag } from './useDelayedFlag'
 import { useActivity } from './agent/useActivity'
@@ -136,16 +134,9 @@ function App() {
     storage,
     session ?? undefined,
   )
-  // The app's experimental switch, and the effective gate for the agent's
-  // capability (add-agent-activity-log, AGENTS.md): the build-time flag ships
-  // off, the switch turns it on without a rebuild, and one value is computed
-  // here so every surface of the capability reads the same gate (D3).
-  const [prerelease, setPrerelease] = usePrerelease()
-  const agentEnabled = features.agentTools || prerelease
-  // What an agent did on the user's behalf, newest first. Session state, and
-  // empty while the gate is off: nothing can record without the surface that
-  // performs an action (add-webmcp-tools).
-  const activity = useActivity(agentEnabled, session)
+  // What an agent did on the user's behalf, newest first (add-agent-activity-log,
+  // release-agent-tools: the surface ships, so every session keeps the record).
+  const activity = useActivity(session)
   const { reset: resetActivity } = activity
   // The session opens with the folder and ends when the folder goes away.
   // `start` and `end` are idempotent, so React's StrictMode double mount writes
@@ -1401,19 +1392,18 @@ function App() {
         activity.record({ at: Date.now(), tool, path, added, removed }),
     }
   })
-  // Registration is the whole gate (design D6): one controller for the surface,
-  // aborted when the switch goes off or the app unmounts, which retires every
-  // tool before the next frame. A browser without the interface registers
-  // nothing and the app is unchanged.
+  // One controller for the surface, aborted on unmount, which retires every
+  // tool before the next frame (add-webmcp-tools, release-agent-tools: the
+  // surface registers while the app runs). A browser without the interface
+  // registers nothing and the app is unchanged.
   useEffect(() => {
-    if (!agentEnabled) return
     const controller = new AbortController()
     const { retire } = registerAgentTools(
       agentTools(() => agentDeps.current),
       controller,
     )
     return retire
-  }, [agentEnabled])
+  }, [])
 
   // Reference-completion pool (add-reference-autocomplete, design D2/D8): the
   // index's resolvable names in page order, rebuilt only when the graph or the
@@ -1509,12 +1499,6 @@ function App() {
             // so the rail's bottom slot holds the tour there and feedback
             // everywhere else.
             onTour={onTour}
-            // The experimental switch (add-agent-activity-log): app-level, so it
-            // renders in every shell state, and its popup lists what the
-            // flags module says it turns on.
-            prerelease={prerelease}
-            onTogglePrerelease={() => setPrerelease(!prerelease)}
-            experimental={experimentalFeatures}
             // Closing a folder forgets it; closing the active one returns home
             // (close-folders). The activeFolder?.id effect resets the page.
             onClose={(id) => void closeFolder(id)}
@@ -1724,11 +1708,10 @@ function App() {
           noteCount={graph ? graph.pages.size : activeFolder?.noteCount}
           onRevealPage={canRevealPage ? handleRevealPage : undefined}
           onLocateDay={journalDay !== null ? handleLocateDay : undefined}
-          // The agent's record, only while the gate is on
-          // (add-agent-activity-log): the bar renders the control from what it
-          // is given, so a gate-off build draws nothing.
-          activity={agentEnabled ? activity.entries : undefined}
-          onOpenActivityPath={agentEnabled ? handleSelect : undefined}
+          // The agent's record (add-agent-activity-log): the bar renders the
+          // control from what it is given.
+          activity={activity.entries}
+          onOpenActivityPath={handleSelect}
         />
       )}
       {/* Search spotlight (replace-header-with-spotlight): a modal overlay in

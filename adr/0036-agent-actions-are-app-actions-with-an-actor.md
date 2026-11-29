@@ -2,7 +2,9 @@
 
 - Status: Accepted (2026-11-21: the record and the tool surface both shipped,
   and the surface's registration was checked against a real model-context
-  interface, not only a fake)
+  interface, not only a fake; 2026-11-29: released by `release-agent-tools` —
+  the flag and the experimental switch retired, so the surface registers while
+  the app runs and the record remains the acceptance mechanism)
 - Date: 2026-11-14
 
 ## Context
@@ -62,9 +64,11 @@ switch.**
 - **Nothing can be removed.** `VaultStorage.remove` exists for the trace's pruner
   and nothing else (ADR-0030, ADR-0035), so the worst an agent can do is write bad
   text.
-- **The whole surface ships off.** A build-time flag in `src/features.ts` plus the
-  app's experimental switch gate it, and with both off the page registers no tool
-  at all, so an agent that lists tools sees an empty set.
+- **The surface ships released.** It shipped off first, behind a build-time
+  flag plus the app's experimental switch, and `release-agent-tools` removed the
+  gate: the page registers its tools while the app runs. A browser without the
+  model-context interface still registers nothing, and the record remains the
+  acceptance mechanism the next bullets state.
 
 Rejected alternatives:
 

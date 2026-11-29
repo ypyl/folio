@@ -3899,34 +3899,16 @@ describe('the session trace (add-session-trace-logs)', () => {
   }, 15000)
 })
 
-describe('the experimental switch and the agent record (add-agent-activity-log)', () => {
-  it('flips the switch, reports its state, and persists it', async () => {
+describe('the agent record (add-agent-activity-log, release-agent-tools)', () => {
+  it('draws the agent control with no switch to flip, and closing it writes nothing', async () => {
     render(<App />)
-    const control = await screen.findByRole('button', { name: 'Experimental features' })
-    // The shipped default: the switch is off, so the capability is off.
-    expect(control.getAttribute('aria-pressed')).toBe('false')
-    fireEvent.click(control)
-    expect(control.getAttribute('aria-pressed')).toBe('true')
-    expect(localStorage.getItem('folio.prerelease')).toBe('1')
-  })
-
-  it('draws no agent control while the gate is off', async () => {
-    render(<App />)
-    await screen.findByRole('button', { name: 'Experimental features' })
-    expect(screen.queryByRole('button', { name: /^agent: / })).toBeNull()
-  })
-
-  it('draws the agent control with the gate on, and closing it writes nothing', async () => {
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Experimental features' }))
     const control = await screen.findByRole('button', { name: /^agent: 0/ })
     fireEvent.click(control)
     screen.getByText('No agent actions this session.')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByText('No agent actions this session.')).toBeNull()
-    // Only the switch's own preference is stored; the record writes nothing.
-    expect(localStorage.getItem('folio.prerelease')).toBe('1')
-    expect(localStorage.length).toBe(1)
+    // The record writes nothing: no app preference exists to store.
+    expect(localStorage.length).toBe(0)
   })
 })
 
@@ -3945,29 +3927,14 @@ describe('the agent tool surface (add-webmcp-tools)', () => {
     Reflect.deleteProperty(document, 'modelContext')
   })
 
-  async function gateOn() {
-    fireEvent.click(await screen.findByRole('button', { name: 'Experimental features' }))
-  }
-
-  it('registers nothing while the gate is off', async () => {
+  it('registers the surface on mount and retires it on unmount', async () => {
     const context = installContext()
-    render(<App />)
+    const { unmount } = render(<App />)
     await openFixture()
-    await screen.findByRole('button', { name: 'Welcome' })
-    // An agent listing the page's tools sees an empty set.
-    expect(context.names()).toEqual([])
-    vi.unstubAllGlobals()
-  })
-
-  it('registers the surface with the gate on and retires it when the gate goes off', async () => {
-    const context = installContext()
-    render(<App />)
-    await openFixture()
-    await screen.findByRole('button', { name: 'Welcome' })
-    await gateOn()
     await waitFor(() => expect(context.names()).toHaveLength(11))
-    // The same control takes the surface away again, before the next frame.
-    fireEvent.click(screen.getByRole('button', { name: 'Experimental features' }))
+    // Unmounting aborts the controller and retires every tool before the next
+    // frame: the surface lives exactly as long as the app does.
+    unmount()
     await waitFor(() => expect(context.names()).toEqual([]))
     vi.unstubAllGlobals()
   })
@@ -3978,7 +3945,6 @@ describe('the agent tool surface (add-webmcp-tools)', () => {
     await openFixture()
     fireEvent.click(await screen.findByRole('button', { name: 'Ideas' }))
     await waitFor(() => expect(editor().content).toContain('Half-formed thoughts'))
-    await gateOn()
     await waitFor(() => expect(context.find('edit_note')).toBeTruthy())
 
     await act(async () => {
@@ -4010,7 +3976,6 @@ describe('the agent tool surface (add-webmcp-tools)', () => {
     render(<App />)
     await openFixture()
     await screen.findByRole('button', { name: 'Welcome' })
-    await gateOn()
     await waitFor(() => expect(context.find('create_note')).toBeTruthy())
 
     await act(async () => {
@@ -4033,7 +3998,6 @@ describe('the agent tool surface (add-webmcp-tools)', () => {
     render(<App />)
     await openFixture()
     await screen.findByRole('button', { name: 'Welcome' })
-    await gateOn()
     await waitFor(() => expect(context.find('edit_note')).toBeTruthy())
     await act(async () => {
       const result = await context.call('edit_note', {
@@ -4056,11 +4020,7 @@ describe('diagrams render in every build (release-mermaid-diagrams)', () => {
     const supplied = editor() as unknown as { diagramsSupplied(): unknown }
     expect(supplied.diagramsSupplied()).not.toBeNull()
 
-    // The app-level experimental switch no longer decides this: flipping it
-    // leaves the page's drawing runtime in place.
-    fireEvent.click(screen.getByRole('button', { name: 'Experimental features' }))
-    expect(supplied.diagramsSupplied()).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Experimental features' }))
+    // The drawing runtime needs no switch to flip: it ships in every build.
     expect(supplied.diagramsSupplied()).not.toBeNull()
   })
 })

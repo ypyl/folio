@@ -16,17 +16,9 @@ const entry = (tool: string) => ({
 })
 
 describe('the session activity recorder (add-agent-activity-log)', () => {
-  it('records nothing while the gate is off', () => {
-    const trace = sink()
-    const { result } = renderHook(() => useActivity(false, trace))
-    act(() => result.current.record(entry('edit_note')))
-    expect(result.current.entries).toHaveLength(0)
-    expect(trace.event).not.toHaveBeenCalled()
-  })
-
   it('records newest first and mirrors each entry into the trace', () => {
     const trace = sink()
-    const { result } = renderHook(() => useActivity(true, trace))
+    const { result } = renderHook(() => useActivity(trace))
     act(() => result.current.record(entry('edit_note')))
     act(() => result.current.record(entry('create_note')))
     expect(result.current.entries.map((one) => one.tool)).toEqual(['create_note', 'edit_note'])
@@ -40,7 +32,7 @@ describe('the session activity recorder (add-agent-activity-log)', () => {
   })
 
   it('drops the record when the session changes', () => {
-    const { result } = renderHook(() => useActivity(true, null))
+    const { result } = renderHook(() => useActivity(null))
     act(() => result.current.record(entry('edit_note')))
     act(() => result.current.reset())
     expect(result.current.entries).toHaveLength(0)

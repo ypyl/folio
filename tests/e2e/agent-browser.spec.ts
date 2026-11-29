@@ -23,20 +23,28 @@ test('the app registers its tools with the browser’s own model context', async
       const original = (target.registerTool as (tool: unknown, options: unknown) => unknown).bind(
         target,
       )
+      // The dev build mounts the app's effects twice (StrictMode): the first
+      // registration is aborted and retires, so the live set is what an agent
+      // that lists tools sees. `seen` records every registration, `live` holds
+      // the set after retirements, the way the browser's own interface does.
       const seen: string[] = []
-      const retired: string[] = []
+      const live: string[] = []
       target.registerTool = (tool: unknown, options: unknown) => {
         const name = (tool as { name: string }).name
         seen.push(name)
+        live.push(name)
         // The app retires the surface by aborting the controller the
         // registrations were made under; recording that is what makes the
         // teardown observable on a build with no way to list tools.
         const signal = (options as { signal?: AbortSignal } | undefined)?.signal
-        signal?.addEventListener('abort', () => retired.push(name))
+        signal?.addEventListener('abort', () => {
+          const at = live.indexOf(name)
+          if (at >= 0) live.splice(at, 1)
+        })
         return original(tool, options)
       }
-      Object.defineProperty(window, '__registered', { configurable: true, value: seen })
-      Object.defineProperty(window, '__retired', { configurable: true, value: retired })
+      Object.defineProperty(window, '__registered', { configurable: true, value: live })
+      Object.defineProperty(window, '__seen', { configurable: true, value: seen })
     })
     await page.goto(baseURL)
     await page.getByRole('button', { name: 'Open the guided demo' }).waitFor()
@@ -50,16 +58,8 @@ test('the app registers its tools with the browser’s own model context', async
     })
     test.skip(!hasApi, 'this browser build exposes no model-context interface')
 
-    // Gate off: the app registered nothing with the browser's own interface.
-    expect(
-      await page.evaluate(() => (window as unknown as { __registered: string[] }).__registered),
-    ).toEqual([])
-
-    await page
-      .locator('#folder-rail')
-      .getByRole('button', { name: 'Experimental features' })
-      .click()
-
+    // The surface ships (release-agent-tools): the app registered its tools
+    // with the browser's own interface when it mounted.
     await expect
       .poll(async () =>
         page.evaluate(() => (window as unknown as { __registered: string[] }).__registered.length),
@@ -80,18 +80,6 @@ test('the app registers its tools with the browser’s own model context', async
       'tick_task',
       'add_reminder',
     ])
-
-    // Turning the switch off retires the surface: the app aborts the controller
-    // the registrations were made under, so the browser drops every tool.
-    await page
-      .locator('#folder-rail')
-      .getByRole('button', { name: 'Experimental features' })
-      .click()
-    await expect
-      .poll(async () =>
-        page.evaluate(() => (window as unknown as { __retired: string[] }).__retired.length),
-      )
-      .toBe(11)
   } finally {
     await browser.close()
   }

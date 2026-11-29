@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.104.0 (2026-11-29)
+
+- the agent tool surface ships in every build
+
 ## v0.103.0 (2026-11-29)
 
 - the agent surface gains add_task and tick_task
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.87.5 (2026-11-11)
 
 - read the folder again after a failed scan
-
-## v0.87.4 (2026-11-11)
-
-- keep a draft dirty when its write carried older text
