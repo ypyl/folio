@@ -17,13 +17,13 @@ happen for every such action, not only the ones a surface shows.
 
 #### Scenario: An action on an unopened page is recorded
 
-- **GIVEN** a folder open and the gate on
+- **GIVEN** a folder open
 - **WHEN** an action changes a page that is not open
 - **THEN** the record gains an entry naming that page's path
 
 #### Scenario: An action on the open page is recorded
 
-- **GIVEN** a folder open, a page open, and the gate on
+- **GIVEN** a folder open and a page open
 - **WHEN** an action changes that page
 - **THEN** the record gains an entry naming its path
 
@@ -86,7 +86,7 @@ SHALL NOT write to the vault or to any stored preference.
 
 #### Scenario: The entry reports the count and opens the panel
 
-- **GIVEN** the gate on and three recorded actions
+- **GIVEN** three recorded actions
 - **WHEN** the user activates the status bar's activity control
 - **THEN** a panel opens above the bar listing those three entries, newest first
 
@@ -109,21 +109,3 @@ SHALL NOT write to the vault or to any stored preference.
 - **WHEN** the shell renders
 - **THEN** no activity control and no panel are drawn, and the compact app bar's
   status line is unchanged
-
-### Requirement: Nothing is recorded or shown while the gate is off
-
-While the gate is off, the app SHALL record no entry, SHALL render no activity
-control, and SHALL draw no panel. The record's own code, its tests, and its trace
-event SHALL remain, so enabling the gate is the whole enable step.
-
-#### Scenario: A gate-off build records nothing
-
-- **GIVEN** the gate off
-- **WHEN** the app runs
-- **THEN** the record stays empty and the status bar draws no activity control
-
-#### Scenario: Turning the gate off hides what it showed
-
-- **GIVEN** the gate on with recorded entries
-- **WHEN** the user turns experimental mode off
-- **THEN** the activity control is gone and nothing further is recorded

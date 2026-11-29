@@ -3,43 +3,28 @@
 ## Purpose
 The tool surface an installed browser agent calls to act on the user's notes: what
 exists, what it may touch, how a change reaches the open page and every other
-page, what a result may contain, and how the experimental gate retires the whole
-surface. It is the app's own seams with a name, a description, and a schema, not a
-second interface over the folder.
+page, and what a result may contain. It is the app's own seams with a name, a
+description, and a schema, not a second interface over the folder.
 
 ## Requirements
 
-### Requirement: The surface exists only while the agent gate is on
+### Requirement: The surface is registered while the app runs
 
-While the agent gate is on, the app SHALL register its tools with the browser's
-model-context interface. While the gate is off, the app SHALL register nothing,
-and an agent that lists tools SHALL see an empty set. Turning the gate off SHALL
-retire every registered tool before the next frame, and unmounting SHALL retire
-them the same way. Where the browser has no model-context interface, the app SHALL
-register nothing and SHALL fail in no visible way.
+The app SHALL register its tools with the browser's model-context interface
+when it mounts, and SHALL retire them when it unmounts. Where the browser has
+no model-context interface, the app SHALL register nothing and SHALL fail in no
+visible way.
 
-#### Scenario: A gate-off build exposes no tools
+#### Scenario: The app registers its tools when it runs
 
-- **GIVEN** the agent gate off
+- **GIVEN** the app loaded with a folder open
 - **WHEN** an agent lists the page's tools
-- **THEN** the list is empty
-
-#### Scenario: Turning the gate on registers the surface
-
-- **GIVEN** the agent gate off and a folder open
-- **WHEN** the user turns experimental mode on
-- **THEN** the page's tools are registered and listable
-
-#### Scenario: Turning the gate off retires the surface
-
-- **GIVEN** the tools registered
-- **WHEN** the user turns experimental mode off
-- **THEN** every tool is retired and an agent's list is empty
+- **THEN** the surface's fixed set is registered and listable
 
 #### Scenario: A browser without the interface is a no-op
 
 - **GIVEN** a browser that has no model-context interface
-- **WHEN** the app mounts with the gate on
+- **WHEN** the app mounts
 - **THEN** nothing registers and no error reaches the user
 
 ### Requirement: The surface is a fixed set of named tools

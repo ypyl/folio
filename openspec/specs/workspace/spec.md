@@ -787,7 +787,7 @@ on its own. The tour SHALL add no work to the editing or typing path.
 - **WHEN** the user types in the editor with the tour closed
 - **THEN** the tour performs no work on the typing path
 
-### Requirement: The rail's bottom group holds the feedback control, or the demo's tour
+### Requirement: The rail's bottom group holds one control and the rail carries no switch
 
 The rail SHALL render the Folio brand as its first control, then the search
 trigger, then the add control and one entry per open folder, and a bottom group
@@ -805,11 +805,6 @@ stored folders have resolved, SHALL keep a fixed control size, and SHALL scroll
 vertically only. The bottom control SHALL keep its place at the rail's bottom
 edge however many folders are listed, SHALL carry an accessible name naming the
 action it performs, and SHALL show visible keyboard focus.
-
-The rail SHALL also carry the experimental switch as its own slot immediately
-above the bottom group, so the group keeps exactly one control and the tour
-control stays the rail's last control. The switch SHALL render in every shell
-state and at every width the rail renders at.
 
 The feedback control SHALL open the project's new-issue page, where the bug
 report and feature request forms are offered, in a new browser tab, SHALL NOT
@@ -874,19 +869,6 @@ tour and SHALL exist only where the tour exists.
 - **WHEN** the shell renders
 - **THEN** the bottom group's control is the rail's last control, held to its
   bottom edge after every folder entry
-
-#### Scenario: The experimental switch sits above the bottom group
-
-- **GIVEN** the guided demo vault is open
-- **WHEN** the rail renders
-- **THEN** the experimental switch sits between the folder entries and the bottom
-  group, and the tour control remains the rail's last control
-
-#### Scenario: The experimental switch is present with no folder
-
-- **GIVEN** no folder is open, or stored folders have not yet resolved
-- **WHEN** the rail renders
-- **THEN** its experimental switch is present above the bottom group
 
 #### Scenario: The feedback control is present with no folder and while restoring
 
