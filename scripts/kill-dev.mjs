@@ -18,13 +18,14 @@ function nodeProcesses() {
   return Array.isArray(parsed) ? parsed : [parsed]
 }
 
-/** This repo's servers: a vite here, or the npm/npx wrapper around one. */
+/** This repo's servers: a node script whose command line names a path inside
+ *  this repo's folio folder. A path segment, never the substring: "portfolio"
+ *  contains "folio", and an npm or npx wrapper's command line names no folder
+ *  at all, so the substring and the wrapper patterns killed other projects'
+ *  servers on the same machine. The vite child the wrapper spawned carries the
+ *  folio path in its own command line, and the wrapper exits with it. */
 function isFolioSpawn(commandLine = '') {
-  return (
-    commandLine.includes('folio') ||
-    /npm-cli\.js"?\s+run\s+(dev|test|build)\b/.test(commandLine) ||
-    /npx-cli\.js"?\s+vite/.test(commandLine)
-  )
+  return /[\\/]folio[\\/]/i.test(commandLine)
 }
 
 const targets = nodeProcesses().filter(
