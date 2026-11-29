@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.103.0 (2026-11-29)
+
+- the agent surface gains add_task and tick_task
+
 ## v0.102.2 (2026-11-29)
 
 - search answers off the main thread, so typing stays at frame budget
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.87.4 (2026-11-11)
 
 - keep a draft dirty when its write carried older text
-
-## v0.87.3 (2026-11-11)
-
-- render a destination the app cannot open as text

@@ -115,7 +115,7 @@ test('a tool call changes the page and the record names it', async ({ page }) =>
         () => (window as unknown as { __agent: { names: () => string[] } }).__agent.names().length,
       ),
     )
-    .toBe(9)
+    .toBe(11)
 
   // Create a page that is not open, through the app's write path, then open it.
   const created = await page.evaluate(() =>

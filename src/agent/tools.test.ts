@@ -14,6 +14,8 @@ const NAMES = [
   'create_note',
   'edit_note',
   'append_note',
+  'add_task',
+  'tick_task',
   'add_reminder',
 ] as const
 
@@ -118,7 +120,7 @@ describe('the tool surface reads the live app at call time (agent-tools)', () =>
   it('caps the read and search tools it advertises', () => {
     const read = tools_schema('read_note')
     expect(read.properties?.lines?.description).toContain('400')
-    expect(tools_names().length).toBe(9)
+    expect(tools_names().length).toBe(11)
     expect(MAX_SEARCH_ROWS).toBe(10)
     expect(MAX_READ_CHARS).toBeGreaterThan(0)
   })

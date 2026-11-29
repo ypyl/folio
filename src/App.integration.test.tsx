@@ -3965,7 +3965,7 @@ describe('the agent tool surface (add-webmcp-tools)', () => {
     await openFixture()
     await screen.findByRole('button', { name: 'Welcome' })
     await gateOn()
-    await waitFor(() => expect(context.names()).toHaveLength(9))
+    await waitFor(() => expect(context.names()).toHaveLength(11))
     // The same control takes the surface away again, before the next frame.
     fireEvent.click(screen.getByRole('button', { name: 'Experimental features' }))
     await waitFor(() => expect(context.names()).toEqual([]))

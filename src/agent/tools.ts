@@ -157,6 +157,45 @@ export function agentTools(getDeps: () => AgentDeps | null): AgentTool[] {
       execute: runner(getDeps, 'append'),
     },
     {
+      name: 'add_task',
+      description:
+        "Add a task to a page's end. The text is the task's own words without its checkbox; the app writes the marker. One task is one line, so text with a line break is refused.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: NAME,
+          text: {
+            type: 'string',
+            description:
+              "The task's text, without its marker. The app appends it as one unchecked task.",
+          },
+        },
+        required: ['name', 'text'],
+        additionalProperties: false,
+      },
+      annotations: { consequentialHint: true },
+      execute: runner(getDeps, 'add'),
+    },
+    {
+      name: 'tick_task',
+      description:
+        "Toggle a page's task item, the way a press on its checkbox does: checked becomes unchecked and unchecked becomes checked. Give the task's text exactly as it appears after the marker; missing or doubled text changes nothing.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: NAME,
+          text: {
+            type: 'string',
+            description: "The task's text, exactly as it appears after the marker.",
+          },
+        },
+        required: ['name', 'text'],
+        additionalProperties: false,
+      },
+      annotations: { consequentialHint: true },
+      execute: runner(getDeps, 'tick'),
+    },
+    {
       name: 'add_reminder',
       description:
         "Set a page's reminder: a recurrence and the day it starts from. An existing rule for that page is replaced, and the reminder file keeps its canonical form.",

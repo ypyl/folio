@@ -64,7 +64,7 @@ test('the app registers its tools with the browser’s own model context', async
       .poll(async () =>
         page.evaluate(() => (window as unknown as { __registered: string[] }).__registered.length),
       )
-      .toBe(9)
+      .toBe(11)
     expect(
       await page.evaluate(() => (window as unknown as { __registered: string[] }).__registered),
     ).toEqual([
@@ -76,6 +76,8 @@ test('the app registers its tools with the browser’s own model context', async
       'create_note',
       'edit_note',
       'append_note',
+      'add_task',
+      'tick_task',
       'add_reminder',
     ])
 
@@ -89,7 +91,7 @@ test('the app registers its tools with the browser’s own model context', async
       .poll(async () =>
         page.evaluate(() => (window as unknown as { __retired: string[] }).__retired.length),
       )
-      .toBe(9)
+      .toBe(11)
   } finally {
     await browser.close()
   }

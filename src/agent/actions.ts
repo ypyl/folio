@@ -181,6 +181,50 @@ function joined(existing: string, body: string): string {
   return withTrailingBlankLine(`${existing.replace(/\n+$/, '')}\n\n${body}`)
 }
 
+/** A task item's grammar as the editor renders it (ADR-0033): an optional indent,
+ *  a list marker, a task marker followed by whitespace, then the item's text.
+ *  This is the parser's own shape, so what it matches is what the app shows as a
+ *  checkbox, and what it skips (a marker with no space after it, prose) is
+ *  never a task. */
+const TASK_ITEM = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\]\s+)(.*)$/
+
+/** A fenced code block's edge, as the page's text holds it. A fence line is not
+ *  a task item, and nothing between a pair of fences is either. */
+const FENCE = /^\s*(?:```|~~~)/
+
+/** Add `body` at the end of the named page through the surface's write shapes,
+ *  recording under `tool`. `append` and `add_task` are one behavior with two
+ *  names, so the shapes live in one place. */
+async function appendBody(
+  deps: AgentDeps,
+  name: unknown,
+  body: string,
+  tool: string,
+): Promise<AgentWrite | AgentFailure> {
+  if (typeof name !== 'string') return fail('invalid', 'a page name is required')
+  const resolved = resolveName(deps, name)
+  if (!resolved.ok) return resolved
+  let text: string | null
+  try {
+    text = await currentText(deps, resolved.path)
+  } catch {
+    return fail('read-failed', 'the page could not be read')
+  }
+  const added = lines(body)
+  if (resolved.path === deps.openPath) {
+    deps.appendOpen(body)
+  } else {
+    // An empty page needs no separator: a page that does not exist yet is
+    // created holding the added text, not two blank lines above it.
+    const next = text && text.trim() !== '' ? joined(text, body) : withTrailingBlankLine(body)
+    if (!(await deps.savePage(resolved.path, next))) {
+      return fail('save-failed', 'the page could not be written')
+    }
+  }
+  deps.record(tool, resolved.path, added, 0)
+  return { ok: true, path: resolved.path, name: resolved.title, added, removed: 0 }
+}
+
 export function agentActions(deps: AgentDeps) {
   return {
     /** Find notes by name or content, through the app's own ranking. */
@@ -356,28 +400,76 @@ export function agentActions(deps: AgentDeps) {
     /** Add text at the end of a page, keeping the app's terminal empty line. */
     async append(input: { name?: unknown; text?: unknown }): Promise<AgentWrite | AgentFailure> {
       if (!deps.storage) return noVault()
-      if (typeof input.name !== 'string') return fail('invalid', 'a page name is required')
       const body = typeof input.text === 'string' ? input.text : ''
       if (body.trim() === '') return fail('invalid', 'text is required')
+      return appendBody(deps, input.name, body, 'append_note')
+    },
+
+    /** Add one task line at the end of a page, with the marker the app writes
+     *  (design D1): the caller gives the task's words, never its checkbox. */
+    async add(input: { name?: unknown; text?: unknown }): Promise<AgentWrite | AgentFailure> {
+      if (!deps.storage) return noVault()
+      const text = typeof input.text === 'string' ? input.text : ''
+      if (text.trim() === '') return fail('invalid', 'task text is required')
+      if (/\r|\n/.test(text)) {
+        return fail('invalid', 'a task is one line of text, without its marker')
+      }
+      return appendBody(deps, input.name, `- [ ] ${text}`, 'add_task')
+    },
+
+    /** Toggle one task item's marker, found by its text (design D2-D3): the
+     *  opposite state of what the page holds, the way a checkbox press does
+     *  (ADR-0033), through the same write shapes an edit takes. */
+    async tick(input: { name?: unknown; text?: unknown }): Promise<AgentWrite | AgentFailure> {
+      if (!deps.storage) return noVault()
+      if (typeof input.name !== 'string') return fail('invalid', 'a page name is required')
+      const text = typeof input.text === 'string' ? input.text : ''
+      if (text.trim() === '') return fail('invalid', 'task text is required')
       const resolved = resolveName(deps, input.name)
       if (!resolved.ok) return resolved
-      let text: string | null
+      let whole: string | null
       try {
-        text = await currentText(deps, resolved.path)
+        whole = await currentText(deps, resolved.path)
       } catch {
         return fail('read-failed', 'the page could not be read')
       }
-      const added = lines(body)
+      const rows = (whole ?? '').split('\n')
+      // The one scan that decides: every line the app would render as a checkbox,
+      // outside code fences, with content equal to the caller's text.
+      let fenced = false
+      const at: number[] = []
+      for (let i = 0; i < rows.length; i++) {
+        if (FENCE.test(rows[i])) fenced = !fenced
+        if (fenced) continue
+        const match = TASK_ITEM.exec(rows[i])
+        if (match && match[4] === text) at.push(i)
+      }
+      if (at.length === 0) {
+        return fail('not-found', 'the page has no task with that text; read it again')
+      }
+      if (at.length > 1) {
+        return fail('ambiguous', 'the text matches more than one task; include more of it')
+      }
+      const before = rows[at[0]]
+      const match = TASK_ITEM.exec(before)
+      // The marker's two states, in the app's own spelling: a tick writes [x],
+      // and a press on a ticked one writes [ ].
+      const marker = match?.[2] === ' ' ? 'x' : ' '
+      const after = `${match?.[1]}${marker}${match?.[3]}${match?.[4]}`
       if (resolved.path === deps.openPath) {
-        deps.appendOpen(body)
+        // One transaction against the document the scan just read; a miss is
+        // the race a caller retries from a fresh read.
+        if (!deps.replaceOpen(before, after)) {
+          return fail('not-found', 'the page changed; read it again')
+        }
       } else {
-        const next = joined(text ?? '', body)
-        if (!(await deps.savePage(resolved.path, next))) {
+        rows[at[0]] = after
+        if (!(await deps.savePage(resolved.path, rows.join('\n')))) {
           return fail('save-failed', 'the page could not be written')
         }
       }
-      deps.record('append_note', resolved.path, added, 0)
-      return { ok: true, path: resolved.path, name: resolved.title, added, removed: 0 }
+      deps.record('tick_task', resolved.path, 1, 1)
+      return { ok: true, path: resolved.path, name: resolved.title, added: 1, removed: 1 }
     },
 
     /** Set the page's reminder rule, through the app's rule writer, so the file

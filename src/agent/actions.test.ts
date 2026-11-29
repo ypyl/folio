@@ -267,6 +267,147 @@ describe('the agent actions: the two write shapes (agent-tools)', () => {
   })
 })
 
+describe('the agent actions: a task is added with the app’s own marker (agent-tools)', () => {
+  it('appends one task line to a closed page, writing the marker itself', async () => {
+    const { deps: d, writes, records } = deps({ files: { 'pages/Errands.md': 'Out there.\n\n' } })
+    const result = await agentActions(d).add({ name: 'Errands', text: 'buy milk' })
+    expect(result).toMatchObject({ ok: true, path: 'pages/Errands.md', added: 1, removed: 0 })
+    expect(writes[0]).toEqual({
+      path: 'pages/Errands.md',
+      content: 'Out there.\n\n- [ ] buy milk\n\n',
+    })
+    expect(records[0]).toEqual({ tool: 'add_task', path: 'pages/Errands.md', added: 1, removed: 0 })
+  })
+
+  it('adds the task to the open page through the editor, and creates a page with none', async () => {
+    const appendOpen = vi.fn()
+    const drafts = new DraftStore()
+    drafts.open('pages/Ideas.md', 'open\n\n')
+    const { deps: d, writes } = deps({
+      drafts,
+      openPath: 'pages/Ideas.md',
+      appendOpen,
+      files: { 'pages/Ideas.md': 'open\n\n' },
+    })
+    const open = await agentActions(d).add({ name: 'Ideas', text: 'write it down' })
+    expect(open.ok).toBe(true)
+    expect(appendOpen).toHaveBeenCalledWith('- [ ] write it down')
+    expect(writes).toHaveLength(0)
+
+    const fresh = await agentActions(d).add({ name: 'Never written', text: 'begin' })
+    expect(fresh.ok).toBe(true)
+    expect(writes[0]).toEqual({
+      path: 'pages/Never written.md',
+      content: '- [ ] begin\n\n',
+    })
+  })
+
+  it('refuses text that is empty or spans lines', async () => {
+    const { deps: d, writes } = deps()
+    expect(await agentActions(d).add({ name: 'Ideas', text: '  ' })).toMatchObject({
+      ok: false,
+      error: 'invalid',
+    })
+    expect(await agentActions(d).add({ name: 'Ideas', text: 'one\ntwo' })).toMatchObject({
+      ok: false,
+      error: 'invalid',
+    })
+    expect(writes).toHaveLength(0)
+  })
+})
+
+describe('the agent actions: a marker is toggled by its text (agent-tools)', () => {
+  it('ticks an unticked task on a closed page', async () => {
+    const content = 'Intro.\n- [ ] buy milk\n- [x] done already\n\n'
+    const { deps: d, writes, records } = deps({ files: { 'pages/Errands.md': content } })
+    const result = await agentActions(d).tick({ name: 'Errands', text: 'buy milk' })
+    expect(result).toMatchObject({ ok: true, path: 'pages/Errands.md', added: 1, removed: 1 })
+    expect(writes[0].content).toBe('Intro.\n- [x] buy milk\n- [x] done already\n\n')
+    expect(records[0]).toEqual({
+      tool: 'tick_task',
+      path: 'pages/Errands.md',
+      added: 1,
+      removed: 1,
+    })
+  })
+
+  it('unticks a ticked task, in either marker spelling, at any indent', async () => {
+    const { deps: d, writes } = deps({
+      files: { 'pages/Deep.md': '- outer\n  - [X] nested\n\n' },
+    })
+    const result = await agentActions(d).tick({ name: 'Deep', text: 'nested' })
+    expect(result.ok).toBe(true)
+    expect(writes[0].content).toBe('- outer\n  - [ ] nested\n\n')
+  })
+
+  it('toggles an ordered task item, which the editor renders as a checkbox too', async () => {
+    const { deps: d, writes } = deps({ files: { 'pages/Plan.md': '1. [ ] first\n\n' } })
+    const result = await agentActions(d).tick({ name: 'Plan', text: 'first' })
+    expect(result.ok).toBe(true)
+    expect(writes[0].content).toBe('1. [x] first\n\n')
+  })
+
+  it('toggles the open page as one transaction and writes no file', async () => {
+    const replaceOpen = vi.fn(() => true)
+    const drafts = new DraftStore()
+    drafts.open('pages/Errands.md', 'saved text plus what the user typed\n- [ ] buy milk\n\n')
+    const { deps: d, writes } = deps({
+      graph: graphOf(
+        page('pages/Errands.md', 'Errands', 'saved text plus what the user typed\n\n'),
+      ),
+      drafts,
+      openPath: 'pages/Errands.md',
+      replaceOpen,
+      files: { 'pages/Errands.md': 'saved text plus what the user typed\n\n' },
+    })
+    const result = await agentActions(d).tick({ name: 'Errands', text: 'buy milk' })
+    expect(result.ok).toBe(true)
+    expect(replaceOpen).toHaveBeenCalledWith('- [ ] buy milk', '- [x] buy milk')
+    expect(writes).toHaveLength(0)
+  })
+
+  it('fails a task that is not there, and a text that matches no task item', async () => {
+    const {
+      deps: d,
+      writes,
+      records,
+    } = deps({
+      files: { 'pages/Prose.md': 'mentions buy milk in a sentence\n-[ ] no space\n\n' },
+    })
+    expect(await agentActions(d).tick({ name: 'Prose', text: 'buy milk' })).toMatchObject({
+      ok: false,
+      error: 'not-found',
+    })
+    expect(writes).toHaveLength(0)
+    expect(records).toHaveLength(0)
+  })
+
+  it('refuses the same task twice, and ignores a marker inside a code fence', async () => {
+    const { deps: d, writes } = deps({
+      files: {
+        'pages/Twice.md': '- [ ] buy milk\n- [ ] buy milk\n\n',
+      },
+    })
+    expect(await agentActions(d).tick({ name: 'Twice', text: 'buy milk' })).toMatchObject({
+      ok: false,
+      error: 'ambiguous',
+    })
+    expect(writes).toHaveLength(0)
+
+    const fenced = deps({
+      files: {
+        'pages/Code.md': '```\n- [ ] buy milk\n```\n- [ ] real task\n\n',
+      },
+    })
+    // The fenced line is skipped, so the match lands on the real one.
+    expect(await agentActions(fenced.deps).tick({ name: 'Code', text: 'buy milk' })).toMatchObject({
+      ok: false,
+      error: 'not-found',
+    })
+    expect(fenced.writes).toHaveLength(0)
+  })
+})
+
 describe('the agent actions: reminders go through the app writer (agent-tools)', () => {
   it('adds a rule and leaves the earlier ones in order', async () => {
     const rules: ReminderRule[] = [
