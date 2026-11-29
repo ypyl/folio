@@ -29,7 +29,15 @@ function excalidrawFonts(): Plugin {
       server.middlewares.use((req, res, next) => {
         const at = (req.url ?? '').indexOf(prefix)
         if (at === -1) return next()
-        const rel = decodeURIComponent((req.url ?? '').slice(at + prefix.length).split('?')[0])
+        // A malformed escape is a URL this plugin did not write: pass it on
+        // (the static handler answers 404) instead of throwing a URIError that
+        // Vite logs as a stack trace.
+        let rel
+        try {
+          rel = decodeURIComponent((req.url ?? '').slice(at + prefix.length).split('?')[0])
+        } catch {
+          return next()
+        }
         const file = normalize(join(root, rel))
         // A path that escapes the fonts directory is not ours to serve.
         if (!file.startsWith(root) || !existsSync(file)) return next()
