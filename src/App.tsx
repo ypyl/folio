@@ -29,7 +29,6 @@ import {
 import { DraftStore } from './editor/drafts'
 import { BoardView } from './editor/boardView'
 import { chordToKeyEventInit } from './editor/chord'
-import { deriveSlides } from './presentation/slides'
 import { deriveContents } from './vault/contents'
 import { copyDroppedFiles } from './vault/assets'
 import { samePageText, withTrailingBlankLine } from './vault/trailing'
@@ -52,6 +51,7 @@ import { useIndex } from './vault/useIndex'
 import { createSessionTrace, describeError } from './trace/session'
 import { features, experimentalFeatures } from './features'
 import { usePrerelease } from './prerelease'
+import { usePresentation } from './usePresentation'
 import { useDelayedFlag } from './useDelayedFlag'
 import { useActivity } from './agent/useActivity'
 import { registerAgentTools } from './agent/modelContext'
@@ -273,10 +273,6 @@ function App() {
   // on the folder and not on it.
   const bumpDraftVersion = useCallback(() => setDraftVersion((v) => v + 1), [])
   const [boardScene, setBoardScene] = useState<string | null>(null)
-  // The presentation deck (add-presentations, design D2/D3): derived once from
-  // the open page's blocks when the Present control is activated, and held
-  // until the deck closes. Null means no presentation.
-  const [slides, setSlides] = useState<string[] | null>(null)
   // The editor, reached through its one-method handle so the reference's rows
   // can apply a key combination (apply-shortcuts-on-click, design D8).
   const editorRef = useRef<EditorPaneHandle | null>(null)
@@ -685,45 +681,36 @@ function App() {
     setDraftVersion((v) => v + 1)
   }
 
-  // Presenting a page (add-row-context-menu; presentations spec): the deck is
-  // derived once from the live editor document, so unsaved draft edits present
-  // and no vault file is read. The open page is live now; another page is
-  // opened first, and its deck is derived when the editor reports ready
-  // (navigate-then-present) rather than from a second Markdown render path.
-  const pendingPresent = useRef<string | null>(null)
+  // The presentation deck's flow (add-presentations, design D2/D3) lives in
+  // `usePresentation`: the deck derived once from the live editor document, the
+  // pending present across a navigation, and the close that flips it away. App
+  // hands it the select handler and the live document's blocks; unsaved draft
+  // edits present and no vault file is read.
+  const readStaticBlocks = useCallback(() => editorRef.current?.staticBlocks() ?? [], [])
+  const {
+    slides,
+    present: handlePresent,
+    editorReady,
+    close: closeDeck,
+  } = usePresentation({
+    activePath,
+    activePathRef,
+    select: handleSelect,
+    staticBlocks: readStaticBlocks,
+  })
 
-  const handlePresent = useCallback(
-    (path: string) => {
-      if (path === activePath) {
-        setSlides(deriveSlides(editorRef.current?.staticBlocks() ?? []))
-        return
-      }
-      pendingPresent.current = path
-      handleSelect(path)
-    },
-    [activePath, handleSelect],
-  )
-
-  // The target page's editor has mounted and applied its content: derive its
-  // deck. The pending path is consumed once, and a mount for any other page is
-  // a no-op, so React's StrictMode double-mount cannot present twice.
-  const handleEditorReady = useCallback(() => {
-    const target = pendingPresent.current
-    if (target !== null && target === activePathRef.current) {
-      pendingPresent.current = null
-      setSlides(deriveSlides(editorRef.current?.staticBlocks() ?? []))
-    }
-    // Materialize the day's due reminders (add-reminders, design D3): each
-    // due rule whose page the note does not reference appends one line, so the
-    // day holds its occurrence and the normal save persists it. "Due" is a
-    // matching rule plus a missed one-off carried into today
-    // (carry-and-retire-a-once-reminder): a `once` rule whose day passed while
-    // the note never got its line still lands. It runs at mount, so it touches
-    // only the day being opened, and it is idempotent because a written line
-    // makes the day reference the page. The line is an unchecked task item
-    // (materialize-a-reminder-as-a-task-item): the checkbox is the control that
-    // records the reminder as done, and ticking it is an ordinary edit the
-    // badge's done scan already reads.
+  // Materialize the day's due reminders (add-reminders, design D3): each
+  // due rule whose page the note does not reference appends one line, so the
+  // day holds its occurrence and the normal save persists it. "Due" is a
+  // matching rule plus a missed one-off carried into today
+  // (carry-and-retire-a-once-reminder): a `once` rule whose day passed while
+  // the note never got its line still lands. It runs at mount, so it touches
+  // only the day being opened, and it is idempotent because a written line
+  // makes the day reference the page. The line is an unchecked task item
+  // (materialize-a-reminder-as-a-task-item): the checkbox is the control that
+  // records the reminder as done, and ticking it is an ordinary edit the
+  // badge's done scan already reads.
+  const materializeDueReminders = useCallback(() => {
     if (graph && journalDay !== null) {
       const draft = drafts.get(journalDayPath(journalDay))?.content
       for (const rule of unreferencedRules(graph, reminders, journalDay, today, draft)) {
@@ -731,6 +718,15 @@ function App() {
       }
     }
   }, [graph, reminders, journalDay, today, drafts])
+
+  // The target page's editor has mounted and applied its content: the deck
+  // flow consumes the mount (derive the pending page's deck, once), and the
+  // day's due reminders materialize beside it. One callback for the pane, two
+  // jobs each owned by its own unit.
+  const handleEditorReady = useCallback(() => {
+    editorReady()
+    materializeDueReminders()
+  }, [editorReady, materializeDueReminders])
 
   // Favorite a page from its row's context menu (add-row-context-menu). This is
   // the pin store the status-bar star used, now keyed by the row's own path.
@@ -1772,7 +1768,7 @@ function App() {
       {slides !== null ? (
         <PresentationView
           slides={slides}
-          onClose={() => setSlides(null)}
+          onClose={closeDeck}
           readAsset={storage ? (path) => storage.readBinary(path) : undefined}
         />
       ) : null}
