@@ -13,3 +13,34 @@ export function withTrailingBlankLine(text: string): string {
   const body = text.replace(/(?:\n[ \t]*)+$/, '')
   return body === '' ? '\n' : `${body}\n\n`
 }
+
+/** The body `withTrailingBlankLine` keeps: the text minus the trailing
+ *  whitespace run, cut at the run's first newline (the regex strips only from a
+ *  newline; a run with none is content). Its length, never the slice: this is
+ *  the typing-path half (warn-a-dirty-page-changed-elsewhere), and a slice is
+ *  a copy of the whole document. */
+function bodyLength(text: string): number {
+  let end = text.length
+  while (end > 0) {
+    const code = text.charCodeAt(end - 1)
+    if (code !== 10 && code !== 9 && code !== 32) break
+    end--
+  }
+  let cut = end
+  while (cut < text.length && text.charCodeAt(cut) !== 10) cut++
+  return cut
+}
+
+/** Whether two texts normalize to the same page: the allocation-free form of
+ *  `withTrailingBlankLine(a) === withTrailingBlankLine(b)` (the elsewhere-edit
+ *  signal reads it on the render path). One pass over the shorter body, no
+ *  copy: the detector never allocates in proportion to the document. */
+export function samePageText(a: string, b: string): boolean {
+  const la = bodyLength(a)
+  const lb = bodyLength(b)
+  if (la !== lb) return false
+  for (let i = 0; i < la; i++) {
+    if (a.charCodeAt(i) !== b.charCodeAt(i)) return false
+  }
+  return true
+}

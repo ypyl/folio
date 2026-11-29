@@ -94,6 +94,25 @@ leading column's edge (continue-rail-border-in-status-bar). */
   white-space: nowrap;
 }
 
+/* The elsewhere-edit signal's label (warn-a-dirty-page-changed-elsewhere):
+   the status line as a control, in the crumb-control shape - no fill, no
+   border, the bar's own type, and brand text on hover and focus so it reads
+   as the one pressable fact in a row of metadata. */
+.statusControl {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--stone);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.statusControl:hover,
+.statusControl:focus-visible {
+  color: var(--brand);
+}
+
 /* Vault group (right side): the active vault's name and file count,
    display-only. The auto left margin absorbs the middle space so the vault
    pins to the bar's right edge. */

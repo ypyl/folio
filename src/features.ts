@@ -21,6 +21,13 @@ export const features = {
    * shipped build registers no tool and shows no surface.
    */
   agentTools: import.meta.env.VITE_AGENT_TOOLS === '1',
+  /**
+   * The elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere): the
+   * status bar names a page whose unsaved edits started from text the file no
+   * longer holds, and its label takes the file's text back. Off in the shipped
+   * build; the e2e flips the app's experimental switch instead of rebuilding.
+   */
+  conflictSignal: import.meta.env.VITE_CONFLICT_SIGNAL === '1',
 }
 
 /** What a gated capability turns on, as the rail's experimental popup states it
@@ -41,5 +48,10 @@ export const experimentalFeatures: readonly ExperimentalFeature[] = [
     flag: 'agentTools',
     label: 'Agent tools',
     detail: 'Lets a browser AI agent read and edit pages, and records what it did',
+  },
+  {
+    flag: 'conflictSignal',
+    label: 'Edited elsewhere',
+    detail: 'Warns when another tab or tool changes a page you are editing',
   },
 ]

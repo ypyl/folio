@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.101.0 (2026-11-29)
+
+- an outside edit under a dirty draft is named on the bar
+
 ## v0.100.2 (2026-11-25)
 
 - a board paste no longer borrows a page's diagram palette
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.86.0 (2026-11-10)
 
 - ship the session trace in every build
-
-## v0.85.6 (2026-11-10)
-
-- say what the experimental switch turns on

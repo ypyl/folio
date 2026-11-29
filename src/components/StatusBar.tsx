@@ -3,7 +3,7 @@ import { version } from '../../package.json'
 import { recentChanges } from '../changelog'
 import type { ActivityEntry } from '../agent/activity'
 import type { DraftStatus } from '../editor/drafts'
-import { saveStateLabel } from './saveLabel'
+import { saveStateLabel, EDITED_ELSEWHERE } from './saveLabel'
 import styles from './StatusBar.module.css'
 
 // App-level status frame (add-status-bar, ui-shell spec): one always-present
@@ -198,6 +198,8 @@ export function StatusBar({
   newPage = false,
   indexing = false,
   restoring = false,
+  conflicted = false,
+  onTakeDisk,
   vaultName,
   noteCount,
   onRevealPage,
@@ -215,6 +217,13 @@ export function StatusBar({
   /** The app is reopening its stored folder (show-what-is-loading): the phase
    *  before the index builds, named in the same status slot. */
   restoring?: boolean
+  /** The open page's unsaved edits started from text the file no longer holds
+   *  (warn-a-dirty-page-changed-elsewhere). App supplies it only with the gate
+   *  on, so a shipped build never names the conflict. */
+  conflicted?: boolean
+  /** Take the file's text: the conflict label's action. Absent, or present
+   *  without the conflict, keeps the status text plain. */
+  onTakeDisk?: () => void
   vaultName?: string
   /** How many notes the active folder holds (the index's page count, or the
    *  folder's own count by the same rule while the index builds). */
@@ -242,8 +251,14 @@ export function StatusBar({
   const hasDirs = segments.length > 1
   // One copy for this bar and the compact app bar (give-the-phone-a-navigation-
   // bar): indexing outranks the save state, and a page with no file reads as a
-  // new page.
-  const statusText = saveStateLabel({ saveState, newPage, indexing, restoring })
+  // new page. The elsewhere-edit signal reads here too
+  // (warn-a-dirty-page-changed-elsewhere), because this label is the one copy
+  // of that fact the shell owns.
+  const statusText = saveStateLabel({ saveState, newPage, indexing, restoring, conflicted })
+  // The control exists only while the label is the conflict's: a failed save or
+  // a folder phase may own the slot, and a press that promises the disk text
+  // must not sit on a label that says something else.
+  const conflictControl = conflicted && onTakeDisk !== undefined && statusText === EDITED_ELSEWHERE
 
   return (
     <footer data-tour="status" className={styles.bar}>
@@ -298,9 +313,28 @@ export function StatusBar({
       </div>
       <div className={styles.center}>
         {statusText !== null ? (
-          <span className={styles.statusText} role="status">
-            {statusText}
-          </span>
+          conflictControl && onTakeDisk ? (
+            // The elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere):
+            // the label is the action. It stays a button - `role="status"` would
+            // take the button's own role away - and carries `aria-live`, the
+            // polite announcement `status` would have given, so assistive
+            // technology hears the conflict as it hears a save. The accessible
+            // name says what the press does, the way the crumb's control does
+            // (name-the-crumb-with-what-it-shows).
+            <button
+              type="button"
+              className={`${styles.statusText} ${styles.statusControl}`}
+              aria-live="polite"
+              aria-label={`${EDITED_ELSEWHERE}, take the version on disk`}
+              onClick={onTakeDisk}
+            >
+              {statusText}
+            </button>
+          ) : (
+            <span className={styles.statusText} role="status">
+              {statusText}
+            </span>
+          )
         ) : null}
       </div>
       <div className={styles.vault}>

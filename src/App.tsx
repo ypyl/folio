@@ -33,7 +33,7 @@ import { createDebouncedSaver } from './editor/saver'
 import { deriveSlides } from './presentation/slides'
 import { deriveContents } from './vault/contents'
 import { copyDroppedFiles } from './vault/assets'
-import { withTrailingBlankLine } from './vault/trailing'
+import { samePageText, withTrailingBlankLine } from './vault/trailing'
 import { isBoardTarget, openVaultPath } from './vault/assetOpen'
 import {
   boardToken,
@@ -142,6 +142,11 @@ function App() {
   // here so every surface of the capability reads the same gate (D3).
   const [prerelease, setPrerelease] = usePrerelease()
   const agentEnabled = features.agentTools || prerelease
+  // The effective gate for the elsewhere-edit signal
+  // (warn-a-dirty-page-changed-elsewhere): computed here once, so the bar and
+  // the compact line read one value, and a gate-off build hands neither surface
+  // the flag or the control at all.
+  const conflictSignalEnabled = features.conflictSignal || prerelease
   // What an agent did on the user's behalf, newest first. Session state, and
   // empty while the gate is off: nothing can record without the surface that
   // performs an action (add-webmcp-tools).
@@ -952,6 +957,30 @@ function App() {
   // is the reader's and is left alone, so their own text still wins.
   const diskContent = activePath === null ? undefined : graph?.pages.get(activePath)?.content
   const [seedVersion, setSeedVersion] = useState(0)
+  // The elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere): the
+  // refresh found the file changed under the open page's unsaved edits. Derived,
+  // never stored - the memo's inputs are identity-stable while the user types,
+  // so a keystroke never runs the compare (AGENTS.md: the keystroke budget);
+  // it runs when a scan publishes or a save lands, which is when the fact can
+  // change, and `samePageText` answers without copying the document.
+  const openSaved = openDraft?.saved
+  const pageConflict = useMemo(
+    () =>
+      saveState === 'dirty' &&
+      diskContent !== undefined &&
+      openSaved !== undefined &&
+      !samePageText(openSaved, diskContent),
+    [saveState, openSaved, diskContent],
+  )
+  // Taking the file's text is the re-seed a clean draft already gets
+  // (fix: an edit made outside the app is not overwritten): the draft is
+  // replaced with what the folder holds and the pane remounts on it.
+  const takeDiskVersion = useCallback(() => {
+    if (activePath === null || diskContent === undefined) return
+    drafts.reseed(activePath, diskContent)
+    setDraftVersion((v) => v + 1)
+    setSeedVersion((v) => v + 1)
+  }, [activePath, diskContent, drafts])
   // The pane's identity: which page, and which seed. Changing either remounts
   // the editor with the seed it is handed, and nothing else does.
   const paneKey = `${page?.path ?? ''}#${seedVersion}`
@@ -1566,6 +1595,7 @@ function App() {
                     newPage,
                     indexing,
                     restoring,
+                    conflicted: conflictSignalEnabled && mode === 'page' && pageConflict,
                   })
             }
           />
@@ -1800,6 +1830,11 @@ function App() {
           newPage={newPage}
           indexing={indexing}
           restoring={restoring}
+          // The elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere):
+          // the label and its control exist only while the gate is on, so a
+          // shipped build renders neither.
+          conflicted={conflictSignalEnabled && mode === 'page' && pageConflict}
+          onTakeDisk={conflictSignalEnabled ? takeDiskVersion : undefined}
           // The active vault's name and the notes it holds: the index's page
           // count once it lands, and the folder's own count of notes by the same
           // rule before that (count-the-folders-notes-in-the-status-bar).

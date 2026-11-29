@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { editor, installVaultPicker, openVault, readVaultFile, seedVault } from './helpers/vault'
+import { editor, installVaultPicker, openVault, readVaultFile, seedVault, writeVaultFile } from './helpers/vault'
 
 // openspec/specs/editing: the open page is edited in place and autosaves to the
 // vault folder.
@@ -329,4 +329,49 @@ test('paste inserts the clipboard’s text literally', async ({ page }) => {
   await page.reload()
   await page.getByRole('button', { name: 'Paste', exact: true }).click()
   await expect(editor(page)).toContainText('# Not a heading')
+})
+
+// openspec/specs/editing (warn-a-dirty-page-changed-elsewhere): the elsewhere-
+// edit signal names a page whose unsaved edits started from text the file no
+// longer holds, and its label takes the file's text back. The experimental
+// switch is the gate, flipped the way a user flips it.
+test('an outside edit under a dirty draft is named, and taking it writes nothing', async ({
+  page,
+}) => {
+  await installVaultPicker(page)
+  await page.goto('/')
+  await seedVault(page, { 'pages/Welcome.md': 'Draft one.' })
+  await openVault(page)
+
+  // The gate: the switch on the folder rail, before the conflict can arise.
+  await page.locator('#folder-rail').getByRole('button', { name: 'Experimental features' }).click()
+
+  await page.getByRole('button', { name: 'Welcome' }).click()
+  await editor(page).click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Local.')
+  await expect(page.getByText('Unsaved changes')).toBeVisible()
+
+  // Another tab rewrites the file under the unsaved edit, and the window
+  // regaining focus is the refresh that reads the folder again.
+  await writeVaultFile(page, 'pages/Welcome.md', 'Rewritten outside the app.')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  // One more keystroke re-arms the debounced save: the app's own write is a
+  // full second away from now, so the conflict the scan publishes is on the
+  // bar long enough to be seen and pressed, and taking the file's text leaves
+  // the pending flush a compare-skip that writes nothing.
+  await page.keyboard.type(' More.')
+
+  // The bar names the conflict, and its label is the control.
+  const control = page.getByRole('button', { name: 'Edited elsewhere, take the version on disk' })
+  await expect(control).toBeVisible()
+  await expect(page.getByText('Unsaved changes')).toHaveCount(0)
+
+  // Taking the file's text reseeds the pane from the folder and writes nothing.
+  await control.click()
+  await expect(editor(page)).toContainText('Rewritten outside the app.')
+  await expect(page.getByText('Edited elsewhere')).toHaveCount(0)
+  await expect
+    .poll(() => readVaultFile(page, 'pages/Welcome.md'))
+    .toBe('Rewritten outside the app.')
 })

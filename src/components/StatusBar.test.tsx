@@ -94,6 +94,37 @@ describe('StatusBar', () => {
       render(<StatusBar pagePath={null} restoring indexing />)
       expect(screen.getAllByRole('status').at(-1)?.textContent).toBe('Opening your notes…')
     })
+
+    // The elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere): the
+    // conflict label is the one save state that is also a control, and only
+    // while App hands the action down with it.
+    it('shows the conflict as a control that takes the version on disk', () => {
+      const onTakeDisk = vi.fn()
+      render(<StatusBar pagePath="a.md" saveState="dirty" conflicted onTakeDisk={onTakeDisk} />)
+      const control = screen.getByRole('button', {
+        name: 'Edited elsewhere, take the version on disk',
+      })
+      expect(control.textContent).toBe('Edited elsewhere')
+      // The control is a button that announces politely, not a status region: a
+      // role would take the button's own role away from the accessibility tree.
+      expect(control.getAttribute('aria-live')).toBe('polite')
+      fireEvent.click(control)
+      expect(onTakeDisk).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the conflict label plain text without the action', () => {
+      render(<StatusBar pagePath="a.md" saveState="dirty" conflicted />)
+      const status = screen.getByRole('status')
+      expect(status.textContent).toBe('Edited elsewhere')
+      expect(status.tagName).toBe('SPAN')
+    })
+
+    it('keeps a failed save ahead of the conflict, and the control off it', () => {
+      render(<StatusBar pagePath="a.md" saveState="failed" conflicted onTakeDisk={() => {}} />)
+      const status = screen.getByRole('status')
+      expect(status.textContent).toBe('Save failed')
+      expect(status.tagName).toBe('SPAN')
+    })
   })
 
   describe('vault group', () => {

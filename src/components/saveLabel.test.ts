@@ -30,4 +30,39 @@ describe('saveStateLabel', () => {
       'New page: created on first save',
     )
   })
+
+  // The elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere): the
+  // conflict outranks the plain unsaved line, and the folder phases and a
+  // failed or in-flight save outrank the conflict.
+  it('names an edit made elsewhere over the plain unsaved line', () => {
+    expect(
+      saveStateLabel({ saveState: 'dirty', newPage: false, indexing: false, conflicted: true }),
+    ).toBe('Edited elsewhere')
+  })
+
+  it('keeps the folder phases above the conflict', () => {
+    expect(
+      saveStateLabel({
+        saveState: 'dirty',
+        newPage: false,
+        indexing: true,
+        conflicted: true,
+      }),
+    ).toBe('Indexing notes…')
+  })
+
+  it('keeps a failed or in-flight save above the conflict', () => {
+    expect(
+      saveStateLabel({ saveState: 'failed', newPage: false, indexing: false, conflicted: true }),
+    ).toBe('Save failed')
+    expect(
+      saveStateLabel({ saveState: 'saving', newPage: false, indexing: false, conflicted: true }),
+    ).toBe('Saving…')
+  })
+
+  it('ignores the conflict flag while the page is clean', () => {
+    expect(
+      saveStateLabel({ saveState: 'clean', newPage: false, indexing: false, conflicted: true }),
+    ).toBeNull()
+  })
 })

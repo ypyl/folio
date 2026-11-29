@@ -141,6 +141,11 @@ vi.mock('./vault/trailing', async (importOriginal) => {
       trailingCalls.count += 1
       return actual.withTrailingBlankLine(text)
     },
+    // The elsewhere-edit signal's compare (warn-a-dirty-page-changed-elsewhere)
+    // passes through untouched: it is what keeps the seed's budget separate
+    // from the detector's, and counting it here would blur the one number this
+    // mock exists to hold.
+    samePageText: actual.samePageText,
   }
 })
 
@@ -990,6 +995,90 @@ describe('an edit made outside the app (vault spec)', () => {
       write.mockRestore()
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('the elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere)', () => {
+  /** Open Welcome, make an unsaved edit, and change the file underneath it.
+   *  `gate` flips the experimental switch once the folder is open, so the
+   *  elsewhere-edit signal is live before the conflict can arise. Returns the
+   *  file handle, after the focus-triggered scan has published the new disk
+   *  text. */
+  async function dirtyDraftOverAnOutsideEdit(gate = true) {
+    const tree = await openFixture()
+    if (gate) {
+      fireEvent.click(await screen.findByRole('button', { name: 'Experimental features' }))
+    }
+    fireEvent.click(await screen.findByRole('button', { name: 'Welcome' }))
+    await waitFor(() => expect(editor().setContents[0]).toContain('This is Folio'))
+    editor().emitChange('mine, still unsaved')
+    const file = pagesDir(tree).children.get('Welcome.md') as FakeFileHandle
+    await act(async () => {
+      await file.writeContent('theirs\n')
+    })
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    return file
+  }
+
+  it('names the conflict on the bar, and taking the disk text writes nothing', async () => {
+    const write = vi.spyOn(FileSystemVaultStorage.prototype, 'write')
+    try {
+      render(<App />)
+      const file = await dirtyDraftOverAnOutsideEdit()
+
+      // The bar names the file's change instead of the plain unsaved line, and
+      // the label is the control that takes the file's text back.
+      const control = await screen.findByRole('button', {
+        name: 'Edited elsewhere, take the version on disk',
+      })
+      expect(control.textContent).toBe('Edited elsewhere')
+      fireEvent.click(control)
+
+      // The pane is re-seeded from the folder, the draft reads clean, and
+      // nothing was written: taking the disk text is a read, not a save.
+      await waitFor(() => expect(editor().setContents.at(-1)).toBe('theirs\n\n'))
+      await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+      expect(vaultWrites(write)).toEqual([])
+      expect(await (await file.getFile()).text()).toBe('theirs\n')
+    } finally {
+      write.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('clears once the user\u2019s own save lands, keeping their text', async () => {
+    render(<App />)
+    const file = await dirtyDraftOverAnOutsideEdit()
+    await screen.findByText('Edited elsewhere')
+
+    // The user keeps typing, so their save overwrites the outside edit and the
+    // signal clears with it: the warning never outlives the fact it named.
+    editor().emitChange('mine, and saved')
+    await waitFor(() => expect(screen.queryByText('Edited elsewhere')).toBeNull(), {
+      timeout: 3000,
+    })
+    expect(await (await file.getFile()).text()).toBe('mine, and saved\n\n')
+    vi.unstubAllGlobals()
+  })
+
+  it('shows no signal while the gate is off', async () => {
+    render(<App />)
+    const file = await dirtyDraftOverAnOutsideEdit(false)
+
+    // The shipped build keeps the old rule's silence. Wait for the draft's own
+    // debounced save to land - by then the focus scan has long published the
+    // outside edit - and neither the label nor the control ever appeared, and
+    // the user's own save won as it always did.
+    expect(screen.queryByText('Edited elsewhere')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 3000 })
+    expect(screen.queryByText('Edited elsewhere')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Edited elsewhere, take the version on disk' }),
+    ).toBeNull()
+    expect(await (await file.getFile()).text()).toBe('mine, still unsaved\n\n')
+    vi.unstubAllGlobals()
   })
 })
 
