@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.102.0 (2026-11-29)
+
+- the elsewhere-edit signal ships in every build
+
 ## v0.101.0 (2026-11-29)
 
 - an outside edit under a dirty draft is named on the bar
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.87.0 (2026-11-11)
 
 - show the recent changes from the version badge
-
-## v0.86.0 (2026-11-10)
-
-- ship the session trace in every build

@@ -1000,15 +1000,11 @@ describe('an edit made outside the app (vault spec)', () => {
 
 describe('the elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere)', () => {
   /** Open Welcome, make an unsaved edit, and change the file underneath it.
-   *  `gate` flips the experimental switch once the folder is open, so the
-   *  elsewhere-edit signal is live before the conflict can arise. Returns the
-   *  file handle, after the focus-triggered scan has published the new disk
-   *  text. */
-  async function dirtyDraftOverAnOutsideEdit(gate = true) {
+   *  Returns the file handle, after the focus-triggered scan has published the
+   *  new disk text. The signal is shipped (release-the-elsewhere-edit-signal),
+   *  so no switch is flipped: the flow is the one a user runs. */
+  async function dirtyDraftOverAnOutsideEdit() {
     const tree = await openFixture()
-    if (gate) {
-      fireEvent.click(await screen.findByRole('button', { name: 'Experimental features' }))
-    }
     fireEvent.click(await screen.findByRole('button', { name: 'Welcome' }))
     await waitFor(() => expect(editor().setContents[0]).toContain('This is Folio'))
     editor().emitChange('mine, still unsaved')
@@ -1060,24 +1056,6 @@ describe('the elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere)', () =
       timeout: 3000,
     })
     expect(await (await file.getFile()).text()).toBe('mine, and saved\n\n')
-    vi.unstubAllGlobals()
-  })
-
-  it('shows no signal while the gate is off', async () => {
-    render(<App />)
-    const file = await dirtyDraftOverAnOutsideEdit(false)
-
-    // The shipped build keeps the old rule's silence. Wait for the draft's own
-    // debounced save to land - by then the focus scan has long published the
-    // outside edit - and neither the label nor the control ever appeared, and
-    // the user's own save won as it always did.
-    expect(screen.queryByText('Edited elsewhere')).toBeNull()
-    await waitFor(() => expect(screen.queryByRole('status')).toBeNull(), { timeout: 3000 })
-    expect(screen.queryByText('Edited elsewhere')).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: 'Edited elsewhere, take the version on disk' }),
-    ).toBeNull()
-    expect(await (await file.getFile()).text()).toBe('mine, still unsaved\n\n')
     vi.unstubAllGlobals()
   })
 })

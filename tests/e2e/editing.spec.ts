@@ -331,10 +331,11 @@ test('paste inserts the clipboard’s text literally', async ({ page }) => {
   await expect(editor(page)).toContainText('# Not a heading')
 })
 
-// openspec/specs/editing (warn-a-dirty-page-changed-elsewhere): the elsewhere-
-// edit signal names a page whose unsaved edits started from text the file no
-// longer holds, and its label takes the file's text back. The experimental
-// switch is the gate, flipped the way a user flips it.
+// openspec/specs/editing (warn-a-dirty-page-changed-elsewhere, released by
+// release-the-elsewhere-edit-signal): the elsewhere-edit signal names a page
+// whose unsaved edits started from text the file no longer holds, and its
+// label takes the file's text back. Shipped in every build, so the flow needs
+// no switch to flip.
 test('an outside edit under a dirty draft is named, and taking it writes nothing', async ({
   page,
 }) => {
@@ -342,9 +343,6 @@ test('an outside edit under a dirty draft is named, and taking it writes nothing
   await page.goto('/')
   await seedVault(page, { 'pages/Welcome.md': 'Draft one.' })
   await openVault(page)
-
-  // The gate: the switch on the folder rail, before the conflict can arise.
-  await page.locator('#folder-rail').getByRole('button', { name: 'Experimental features' }).click()
 
   await page.getByRole('button', { name: 'Welcome' }).click()
   await editor(page).click()

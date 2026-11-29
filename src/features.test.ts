@@ -22,20 +22,6 @@ describe('build-time feature flags', () => {
     expect(features.agentTools).toBe(false)
   })
 
-  it('reads VITE_CONFLICT_SIGNAL into features.conflictSignal', async () => {
-    vi.stubEnv('VITE_CONFLICT_SIGNAL', '1')
-    vi.resetModules()
-    const { features } = await import('./features')
-    expect(features.conflictSignal).toBe(true)
-  })
-
-  it('leaves the elsewhere-edit signal off when the build sets no flag', async () => {
-    vi.stubEnv('VITE_CONFLICT_SIGNAL', '')
-    vi.resetModules()
-    const { features } = await import('./features')
-    expect(features.conflictSignal).toBe(false)
-  })
-
   // The rail's experimental popup reads this list (explain-the-experimental-
   // switch): a flag added without its description would hide from the popup, so
   // the two sets must be equal in both directions.

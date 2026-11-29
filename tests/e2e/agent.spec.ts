@@ -24,11 +24,6 @@ test('the experimental switch explains itself, flips, and persists', async ({ pa
   await expect(tip).toBeVisible()
   await expect(tip).toContainText('Agent tools')
   await expect(tip).toContainText('records what it did')
-  // The popup names every gated capability (warn-a-dirty-page-changed-elsewhere
-  // added the second one), so a flag that joined without its description would
-  // fail here rather than hide from the switch.
-  await expect(tip).toContainText('Edited elsewhere')
-  await expect(tip).toContainText('another tab or tool changes a page')
 
   // The switch sits above the rail's bottom group, which keeps one control.
   const controls = rail.locator('button, a')

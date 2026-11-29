@@ -141,11 +141,6 @@ function App() {
   // here so every surface of the capability reads the same gate (D3).
   const [prerelease, setPrerelease] = usePrerelease()
   const agentEnabled = features.agentTools || prerelease
-  // The effective gate for the elsewhere-edit signal
-  // (warn-a-dirty-page-changed-elsewhere): computed here once, so the bar and
-  // the compact line read one value, and a gate-off build hands neither surface
-  // the flag or the control at all.
-  const conflictSignalEnabled = features.conflictSignal || prerelease
   // What an agent did on the user's behalf, newest first. Session state, and
   // empty while the gate is off: nothing can record without the surface that
   // performs an action (add-webmcp-tools).
@@ -1472,7 +1467,7 @@ function App() {
                     newPage,
                     indexing,
                     restoring,
-                    conflicted: conflictSignalEnabled && mode === 'page' && pageConflict,
+                    conflicted: mode === 'page' && pageConflict,
                   })
             }
           />
@@ -1707,11 +1702,11 @@ function App() {
           newPage={newPage}
           indexing={indexing}
           restoring={restoring}
-          // The elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere):
-          // the label and its control exist only while the gate is on, so a
-          // shipped build renders neither.
-          conflicted={conflictSignalEnabled && mode === 'page' && pageConflict}
-          onTakeDisk={conflictSignalEnabled ? takeDiskVersion : undefined}
+          // The elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere,
+          // released by release-the-elsewhere-edit-signal): shipped in every
+          // build, so the label and its control are never gated.
+          conflicted={mode === 'page' && pageConflict}
+          onTakeDisk={takeDiskVersion}
           // The active vault's name and the notes it holds: the index's page
           // count once it lands, and the folder's own count of notes by the same
           // rule before that (count-the-folders-notes-in-the-status-bar).
