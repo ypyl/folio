@@ -29,7 +29,6 @@ import {
 import { DraftStore } from './editor/drafts'
 import { BoardView } from './editor/boardView'
 import { chordToKeyEventInit } from './editor/chord'
-import { createDebouncedSaver } from './editor/saver'
 import { deriveSlides } from './presentation/slides'
 import { deriveContents } from './vault/contents'
 import { copyDroppedFiles } from './vault/assets'
@@ -46,6 +45,7 @@ import { EMPTY_TRAIL, appendTrail, canStep, stepTrail, trailPath, type Trail } f
 import { useCompact } from './compact'
 import { useCompactRouting } from './compactRouting'
 import { useToday } from './useToday'
+import { useWriters } from './useWriters'
 import { useVault } from './vault/useVault'
 import { createDemoVault, DEMO_ID, DEMO_NAME, DEMO_WELCOME_PATH } from './demo/content'
 import { useIndex } from './vault/useIndex'
@@ -90,8 +90,6 @@ import {
   type SearchDoc,
   type SearchResult,
 } from './search/core'
-
-const SAVE_DELAY_MS = 1000
 
 /** One shared empty assets list for the no-graph state (add-asset-navigation):
  *  the sidebar is memoized, so a fresh [] on every render would defeat the memo
@@ -271,14 +269,10 @@ function App() {
   // update. useState holds the store so render reads need no ref.
   const [drafts] = useState(() => new DraftStore())
   const [, setDraftVersion] = useState(0)
-  const saverRef = useRef<ReturnType<typeof createDebouncedSaver> | null>(null)
-  // Board saves (add-whiteboards, design D7): a second debounced writer for the
-  // open board's scene. The board's text is read on open into `boardScene`, and
-  // the save state feeds the status bar. Kept apart from the page drafts, which
-  // are text and carry a compare-skip the scene does not need.
-  const boardSaverRef = useRef<ReturnType<typeof createDebouncedSaver> | null>(null)
+  // The draft render version's bump, stable so the writer hook's effect keys
+  // on the folder and not on it.
+  const bumpDraftVersion = useCallback(() => setDraftVersion((v) => v + 1), [])
   const [boardScene, setBoardScene] = useState<string | null>(null)
-  const [boardSaveState, setBoardSaveState] = useState<'clean' | 'saving' | 'failed'>('clean')
   // The presentation deck (add-presentations, design D2/D3): derived once from
   // the open page's blocks when the Present control is activated, and held
   // until the deck closes. Null means no presentation.
@@ -295,6 +289,21 @@ function App() {
   // the compact shell returns to the editor, and only App can hand it the
   // editor. Stable identity, so the hook's focus effect keys on the view.
   const focusEditorRef = useCallback(() => editorRef.current?.focus(), [])
+
+  // The two debounced writers (design C1/C2, add-whiteboards D7) live in
+  // `useWriters`: the page writer over the drafts, the board writer over the
+  // open board's scene, and the flush that carries both out when the tab goes
+  // away. App hands it the folder's storage, the write-through paths, and the
+  // draft version's bump, and reads back the board's save state. Declared
+  // before the handlers that schedule or baseline through it.
+  const { schedulePage, scheduleBoard, boardSaveState, boardOpened } = useWriters({
+    drafts,
+    storage: activeFolder?.storage,
+    savePage,
+    saveBoard,
+    session,
+    bumpDraftVersion,
+  })
 
   // The compact landing and routing (design D6, make-the-app-usable-on-a-
   // phone): the shown view, the two-step reveal/locate flows, and the device's
@@ -385,7 +394,7 @@ function App() {
       setMode('board')
       lastKnown.current = null
       setActivePath(path)
-      setBoardSaveState('clean')
+      boardOpened()
       setBoardScene(null)
       const store = storage
       if (!store) {
@@ -404,7 +413,7 @@ function App() {
           if (activePathRef.current === path) setBoardScene('')
         })
     },
-    [storage, setChosenView],
+    [storage, setChosenView, boardOpened],
   )
 
   // A board reference badge names a board; resolve the name in the board
@@ -671,7 +680,7 @@ function App() {
     const status = drafts.edit(activePath, markdown)
     if (status === 'dirty') {
       if (!wasDirty) session?.event('info', 'edit', { path: activePath, bytes: markdown.length })
-      saverRef.current?.schedule(activePath, markdown)
+      schedulePage(activePath, markdown)
     }
     setDraftVersion((v) => v + 1)
   }
@@ -780,88 +789,11 @@ function App() {
   }, [searchOpen, tourOpen, slides, mode])
 
   // A board's element change (add-whiteboards, design D7): schedule the scene
-  // for the debounced board writer. Panning never reaches here (the board view
-  // filters camera-only changes), so this runs once per real edit.
+  // for the debounced board writer.
   const handleBoardEdit = (scene: string) => {
     if (activePath === null) return
-    setBoardSaveState('saving')
-    boardSaverRef.current?.schedule(activePath, scene)
+    scheduleBoard(activePath, scene)
   }
-
-  // Clear drafts and rebuild the saver whenever the active storage changes
-  // (drafts are disposable like the index, ADR-0004). The previous saver's
-  // cleanup flushes its pending write first, so clearing here loses nothing.
-  // savePage is a stable identity from useIndex, so this effect runs once per
-  // folder.
-  useEffect(() => {
-    drafts.clear()
-    const saver = createDebouncedSaver(async (path, content) => {
-      // Compare-skip (design C2): if the draft went back to the saved text
-      // before the timer fired (an undo), there is nothing to write. A draft
-      // that is already gone (a folder switch cleared the store while this
-      // flush was running) is still written: the text was typed.
-      const draft = drafts.get(path)
-      if (draft && draft.content === draft.saved) return true
-      drafts.beginSave(path)
-      setDraftVersion((v) => v + 1)
-      const ok = await savePage(path, content)
-      // The written text, not the draft's: an edit that arrived during the write
-      // must stay dirty so the next flush carries it (design C2).
-      if (ok) drafts.succeed(path, content)
-      else drafts.fail(path)
-      setDraftVersion((v) => v + 1)
-      return ok
-    }, SAVE_DELAY_MS)
-    saverRef.current = saver
-    return () => {
-      saver.dispose()
-      saverRef.current = null
-    }
-  }, [activeFolder?.storage, drafts, savePage])
-
-  // Board writer (add-whiteboards, design D7): the same debounced-saver shape
-  // as the page writer, over the active folder's storage. Rebuilt per folder,
-  // disposed on unmount.
-  useEffect(() => {
-    boardSaverRef.current?.dispose()
-    const saver = createDebouncedSaver(async (path, scene) => {
-      const ok = await saveBoard(path, scene)
-      setBoardSaveState(ok ? 'clean' : 'failed')
-      return ok
-    }, SAVE_DELAY_MS)
-    boardSaverRef.current = saver
-    return () => {
-      saver.dispose()
-      boardSaverRef.current = null
-    }
-  }, [activeFolder?.storage, saveBoard])
-
-  // The debounce leaves a short window in which the last edits are only in
-  // memory. A hidden tab or a page going away flushes both writers, so closing
-  // or reloading the tab does not drop them. The writes are async and
-  // best-effort; the listener lives for the app's whole life. The byte-budget
-  // version of the same fact (add-session-trace-logs): the flush is recorded
-  // with what it carried, and the session's buffered trace lines go out too, so
-  // a reload or a close leaves the log as current as the notes.
-  useEffect(() => {
-    const flush = (trigger: string) => {
-      const writes = (saverRef.current?.pending() ?? 0) + (boardSaverRef.current?.pending() ?? 0)
-      session?.event('info', 'flush', { trigger, writes })
-      void saverRef.current?.flush()
-      void boardSaverRef.current?.flush()
-      void session?.flush()
-    }
-    const onPageHide = () => flush('pagehide')
-    const onHidden = () => {
-      if (document.visibilityState === 'hidden') flush('hidden')
-    }
-    window.addEventListener('pagehide', onPageHide)
-    document.addEventListener('visibilitychange', onHidden)
-    return () => {
-      window.removeEventListener('pagehide', onPageHide)
-      document.removeEventListener('visibilitychange', onHidden)
-    }
-  }, [session])
 
   // Uncaught errors are the one class of event nothing else in the app can see
   // (add-session-trace-logs): record them while a session exists, and only
