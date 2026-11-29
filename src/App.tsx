@@ -43,7 +43,8 @@ import {
   type ReferenceKind,
 } from './vault/parse'
 import { EMPTY_TRAIL, appendTrail, canStep, stepTrail, trailPath, type Trail } from './history'
-import { useCompact, type CompactView } from './compact'
+import { useCompact } from './compact'
+import { useCompactRouting } from './compactRouting'
 import { useToday } from './useToday'
 import { useVault } from './vault/useVault'
 import { createDemoVault, DEMO_ID, DEMO_NAME, DEMO_WELCOME_PATH } from './demo/content'
@@ -211,11 +212,8 @@ function App() {
   const [leftCollapsed, setLeftCollapsed] = useState(false)
   const [rightCollapsed, setRightCollapsed] = useState(false)
   // The compact shell (add-compact-mobile-shell, design D3/D6): which of its
-  // three views is shown, one at a time. Session-only, like the fold state
-  // beside it, so a reload re-derives it and nothing is written anywhere. The
-  // choice is stored with the item it was made for; the landing rule below says
-  // why.
-  const [chosenView, setChosenView] = useState<{ view: CompactView; item: string } | null>(null)
+  // three views is shown, one at a time, and how it is chosen, live in
+  // `compactRouting.ts`; App hands it the landing facts and reads the view back.
   const compact = useCompact()
   // The tour is part of the guided demo (tour-lives-in-the-demo): the rail's
   // bottom slot carries it while the demo vault is the active folder, and only
@@ -293,6 +291,27 @@ function App() {
   // it would otherwise make, and clears this again. Steps always change the
   // open page, so the effect always runs to consume it.
   const stepped = useRef(false)
+  // Focus follows the view (design D1): the routing hook restores focus when
+  // the compact shell returns to the editor, and only App can hand it the
+  // editor. Stable identity, so the hook's focus effect keys on the view.
+  const focusEditorRef = useCallback(() => editorRef.current?.focus(), [])
+
+  // The compact landing and routing (design D6, make-the-app-usable-on-a-
+  // phone): the shown view, the two-step reveal/locate flows, and the device's
+  // Back all live in the routing hook; App supplies the landing facts and the
+  // focus restore, because only App knows what is open and who holds focus.
+  // Declared before the handlers that dismiss the chosen view, so they can
+  // name the setter in their dependencies without reading it early.
+  const mainPaneHasItem = activePath !== null || mode !== 'page'
+  const itemKey = JSON.stringify([activePath, mode])
+  const { compactView, setChosenView, showCompactView, selectCompactView } = useCompactRouting({
+    compact,
+    restoring: status === 'restoring',
+    hasItem: mainPaneHasItem,
+    noFolder: activeFolder?.storage === undefined,
+    itemKey,
+    focusEditor: focusEditorRef,
+  })
 
   const handleActivate = (id: string) => {
     // Switching folders resets the open page (F5); re-granting the already
@@ -329,7 +348,7 @@ function App() {
         setMatchHighlight((prev) => ({ path, blocks, nonce: (prev?.nonce ?? 0) + 1 }))
       }
     },
-    [graph, drafts, session],
+    [graph, drafts, session, setChosenView],
   )
 
   // Locating a heading from the Contents section (add-page-contents): set the
@@ -385,7 +404,7 @@ function App() {
           if (activePathRef.current === path) setBoardScene('')
         })
     },
-    [storage],
+    [storage, setChosenView],
   )
 
   // A board reference badge names a board; resolve the name in the board
@@ -532,7 +551,7 @@ function App() {
     // survive into the next.
     // oxlint-disable-next-line react/set-state-in-effect
     setChosenView(null)
-  }, [activeFolder?.id, resetOpenPage])
+  }, [activeFolder?.id, resetOpenPage, setChosenView])
 
   // The journal is the home (journal-home, spec: static-navigation today-
   // journal load): whenever a folder's graph is ready and no page is open —
@@ -713,68 +732,10 @@ function App() {
     [togglePin],
   )
 
-  // The compact landing rule (design D6, make-the-app-usable-on-a-phone): the
-  // landing view follows what is open. With no active folder the brand screen
-  // leads — it is where the folder action, the demo, and the browser
-  // requirement live — so a first run on a phone does not open on an empty
-  // sidebar. A folder with nothing open leads with the navigation view, where
-  // its listing is; an open item leads with the editor. While a vault is
-  // restoring a page is about to open, so the editor leads and the brand screen
-  // does not flash.
-  const mainPaneHasItem = activePath !== null || mode !== 'page'
-  const itemKey = JSON.stringify([activePath, mode])
-  const noActiveFolder = activeFolder?.storage === undefined
-  const landingView: CompactView =
-    status === 'restoring' || mainPaneHasItem || noActiveFolder ? 'editor' : 'nav'
-  const compactView: CompactView = chosenView?.item === itemKey ? chosenView.view : landingView
-
   // Folding belongs to the wide composition: the compact shell has no strips, so
   // a fold left over from a wider window does not apply there.
   const leftFolded = leftCollapsed && !compact
   const rightFolded = rightCollapsed && !compact
-
-  // Showing a view pushes a history entry, so the device's Back button and Back
-  // gesture close the view instead of leaving the app (design D3). An entry is
-  // pushed only when a view is opened, so repeated taps cannot stack them.
-  const showCompactView = useCallback(
-    (view: CompactView) => {
-      setChosenView({ view, item: itemKey })
-      if (view !== 'editor') history.pushState({ folioView: view }, '')
-    },
-    [itemKey],
-  )
-
-  // Selecting a destination (give-the-phone-a-navigation-bar, design D3): the
-  // shown one does nothing, the editor is the base, and leaving the editor
-  // pushes one entry. Switching between the two non-editor views pushes
-  // nothing, so Back returns to the editor in one step.
-  const selectCompactView = useCallback(
-    (view: CompactView) => {
-      if (view === compactView) return
-      if (view === 'editor') {
-        if (chosenView?.item === itemKey && chosenView.view !== 'editor') {
-          // Show the editor now and pop the entry it was opened with; the
-          // popstate handler lands on the same view.
-          setChosenView({ view: 'editor', item: itemKey })
-          history.back()
-          return
-        }
-        setChosenView(null)
-        return
-      }
-      setChosenView({ view, item: itemKey })
-      if (compactView === 'editor') history.pushState({ folioView: view }, '')
-    },
-    [compactView, chosenView, itemKey],
-  )
-
-  // Back closes the view. The listener never pushes, so the first Back with the
-  // editor shown is still the browser's to handle (design D3).
-  useEffect(() => {
-    const onPopState = () => setChosenView(null)
-    window.addEventListener('popstate', onPopState)
-    return () => window.removeEventListener('popstate', onPopState)
-  }, [])
 
   // History chords (add-history-keyboard-shortcuts, design D1/D2): Mod+[ and
   // Mod+] step the trail wherever focus is, exactly as the sidebar's Back and
@@ -817,18 +778,6 @@ function App() {
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [searchOpen, tourOpen, slides, mode])
-
-  // Focus follows the view (design D1): a covered editor leaves the tab order,
-  // so the platform drops focus on the body when the row that held it is
-  // hidden. Returning to the editor restores it. Wide viewports never take this
-  // path, so the desktop focus behavior is unchanged.
-  const previousView = useRef(compactView)
-  useEffect(() => {
-    if (compact && previousView.current !== 'editor' && compactView === 'editor') {
-      editorRef.current?.focus()
-    }
-    previousView.current = compactView
-  }, [compact, compactView])
 
   // A board's element change (add-whiteboards, design D7): schedule the scene
   // for the debounced board writer. Panning never reaches here (the board view
