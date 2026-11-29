@@ -5,6 +5,7 @@ import { SearchSpotlight } from './SearchSpotlight'
 import styles from './SearchSpotlight.module.css'
 import matchStyles from './MatchBody.module.css'
 import type { SearchDoc } from '../search/core'
+import { createInlineRunner, type SearchRunner } from '../search/runner'
 
 // jsdom 30 has no <dialog> modal API, so showModal()/close() are stubbed to
 // toggle the `open` attribute, the way PresentationView.test.tsx does. The
@@ -25,8 +26,10 @@ Object.defineProperty(HTMLDialogElement.prototype, 'close', {
   },
 })
 
-// The spotlight is prop-driven (components never import the vault): docs arrive
-// via props, selection reports through onSelect, and App owns the `open` flag.
+// The spotlight is prop-driven (components never import the vault): a search
+// runner arrives via props, and the tests hand it the in-process engine seeded
+// with the corpus - the same ranking the worker runs, computed where jsdom can
+// see it. Selection reports through onSelect, and App owns the `open` flag.
 // Every test renders through a small stateful wrapper so close/reopen behavior
 // is real rather than a fixed prop.
 
@@ -72,8 +75,19 @@ async function type(value: string) {
   await waitFor(() => expect(options().length).toBeGreaterThan(0))
 }
 
+/** The in-process engine over a corpus: what the spotlight's tests run, and
+ *  what the app itself runs where the platform has no workers. */
+function inlineRunner(docs: SearchDoc[]): SearchRunner {
+  const runner = createInlineRunner()
+  runner.setDocs(docs)
+  return runner
+}
+
 interface SpotlightProps {
   docs: SearchDoc[]
+  /** Overrides the in-process engine: a scripted runner for the
+   *  asynchronous-answer cases. */
+  runner?: SearchRunner
   disabled?: boolean
   onSelect?: (path: string, blocks: number[]) => void
   onOpenAsset?: (path: string) => void
@@ -97,7 +111,7 @@ function renderSpotlight(props: SpotlightProps, initialOpen = true) {
         </button>
         <SearchSpotlight
           open={open}
-          docs={props.docs}
+          runner={props.runner ?? inlineRunner(props.docs)}
           disabled={props.disabled ?? false}
           onOpen={() => setOpen(true)}
           onClose={() => {
@@ -549,5 +563,53 @@ describe('SearchSpotlight operators (search operators)', () => {
       .map((h) => h.textContent)
     expect(heads).toEqual(['Names', 'Pages'])
     expect(within(listbox()).getByText('Docker')).toBeTruthy()
+  })
+})
+
+// move-search-off-the-main-thread: the answer lands asynchronously, so a run
+// can still be away when a newer one is issued. The newer run wins, and the
+// superseded reply changes nothing even when it arrives after the newer
+// results are on screen.
+describe('the runner answer and the newest run', () => {
+  const result = (title: string) => [
+    {
+      path: `pages/${title}.md`,
+      title,
+      kind: 'page' as const,
+      score: 0,
+      ranges: [] as [number, number][],
+      text: 'docker',
+      blocks: [1],
+      matchedTitle: false,
+    },
+  ]
+
+  it('shows the newest run and ignores a superseded reply that lands late', async () => {
+    let releaseStale: (() => void) | undefined
+    const runner: SearchRunner = {
+      setDocs: () => {},
+      dispose: () => {},
+      run: (query) =>
+        query === 'dock'
+          ? // The first query's answer is held away; the second is issued and
+            // lands while it is still out.
+            new Promise((resolve) => {
+              releaseStale = () => resolve(result('Stale'))
+            })
+          : Promise.resolve(result('Fresh')),
+    }
+    renderSpotlight({ docs: [], runner })
+
+    fireEvent.change(input(), { target: { value: 'dock' } })
+    // Past the debounce: the held run is in flight.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    fireEvent.change(input(), { target: { value: 'docker' } })
+    await waitFor(() => expect(within(listbox()).getByText('Fresh')).toBeTruthy())
+
+    // The superseded answer arrives now, late: nothing changes.
+    releaseStale?.()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(within(listbox()).queryByText('Stale')).toBeNull()
+    expect(within(listbox()).getByText('Fresh')).toBeTruthy()
   })
 })

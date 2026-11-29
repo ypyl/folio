@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import Fuse from 'fuse.js'
 import {
   SEARCH_OPERATORS,
-  fuseOptions,
   parseQuery,
-  searchDocs,
   sectionsOf,
   topPerGroup,
   type OperatorDef,
-  type SearchDoc,
   type SearchOperator,
   type SearchResult,
 } from '../search/core'
+import type { SearchRunner } from '../search/runner'
 import { MatchBody } from './MatchBody'
 import { listKeyDown } from './listNav'
 import styles from './SearchSpotlight.module.css'
@@ -69,11 +66,13 @@ const DEBOUNCE_MS = 120
  *  holding the input and the grouped results dropdown. Owned by App, opened by
  *  `Ctrl/Cmd+P`, `Ctrl/Cmd+K`, or the folder rail's search trigger. It stays
  *  mounted and returns null while closed, so the query survives a close and
- *  reopening restores the matches (search spec). The Fuse rebuilds only when
- *  the corpus identity changes, never per keystroke. */
+ *  reopening restores the matches (search spec). The runner computes the query
+ *  wherever App's engine runs it (move-search-off-the-main-thread) and the
+ *  answer lands here asynchronously, so a run already away never blocks the
+ *  field. */
 export function SearchSpotlight({
   open,
-  docs,
+  runner,
   onOpen,
   onClose,
   onSelect,
@@ -86,8 +85,9 @@ export function SearchSpotlight({
   /** Whether the overlay is showing. App owns it; the chord listener and the
    *  rail trigger both set it. */
   open: boolean
-  /** The whole corpus, built once per graph by App. */
-  docs: SearchDoc[]
+  /** The engine that answers the query, wherever it computes (App owns the
+   *  corpus hand-over; the runner never sees the graph). */
+  runner: SearchRunner
   /** Open the spotlight from the global chord listener. */
   onOpen: () => void
   /** Close the spotlight (backdrop click, Escape, or a selection). */
@@ -120,28 +120,20 @@ export function SearchSpotlight({
   // The match-case toggle (match-case-search): off by default, kept with the
   // query across a close, reset when the query is cleared.
   const [caseSensitive, setCaseSensitive] = useState(false)
+  // The newest run's id (move-search-off-the-main-thread). The answer lands
+  // asynchronously now, so a run can still be away when a later keystroke or a
+  // case re-run issues a newer one; the newest id wins and the superseded
+  // reply changes nothing, so the dropdown never shows a list the query has
+  // moved past.
+  const runId = useRef(0)
 
-  // One Fuse per case mode, built lazily and kept until the corpus identity
-  // changes: Fuse folds case when it builds its index, so the mode is part of
-  // the index's identity. A press therefore pays a build at most once per mode
-  // per corpus, and typing never pays one, because the current mode's index is
-  // already there.
-  const indexes = useRef<{ docs: SearchDoc[]; byMode: Map<boolean, Fuse<SearchDoc>> } | null>(null)
-  const fuseFor = (cased: boolean): Fuse<SearchDoc> => {
-    if (indexes.current?.docs !== docs) indexes.current = { docs, byMode: new Map() }
-    const byMode = indexes.current.byMode
-    let index = byMode.get(cased)
-    if (!index) {
-      index = new Fuse(docs, fuseOptions(cased))
-      byMode.set(cased, index)
-    }
-    return index
-  }
   // The query's operator, if any: it decides the group order both surfaces use.
   const { operator } = parseQuery(query)
 
-  const run = (value: string, cased = caseSensitive) => {
-    const found = searchDocs(fuseFor(cased), value, cased)
+  const run = async (value: string, cased = caseSensitive) => {
+    const id = ++runId.current
+    const found = await runner.run(value, cased)
+    if (id !== runId.current) return
     // A short query that matches nothing deploys nothing: the empty state is
     // for real queries, and one or two characters are usually a word still
     // being typed (search-short-terms).

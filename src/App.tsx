@@ -90,6 +90,7 @@ import {
   type SearchDoc,
   type SearchResult,
 } from './search/core'
+import { useSearchRunner } from './search/runner'
 
 /** One shared empty assets list for the no-graph state (add-asset-navigation):
  *  the sidebar is memoized, so a fresh [] on every render would defeat the memo
@@ -1321,8 +1322,8 @@ function App() {
   // Search corpus: pages with content from the live graph, plus one document
   // per vault asset (search-assets-by-name, design D1) — the same `assets/`
   // inventory the sidebar lists, matched by label and never read. Memoized on
-  // graph identity so the Fuse inside SearchSpotlight rebuilds on save/refresh
-  // (search-notes, design: Fuse lifecycle).
+  // graph identity, so the hand-over to the search runner happens on save or
+  // scan and never on a keystroke (move-search-off-the-main-thread, design D1).
   const searchCorpus = useMemo(
     () =>
       graph
@@ -1339,6 +1340,15 @@ function App() {
         : [],
     [graph],
   )
+
+  // The search engine (move-search-off-the-main-thread): created once, fed the
+  // corpus whenever its identity changes, and disposed on unmount. Chromium
+  // answers in a worker, so typing stays at frame budget at any vault size;
+  // jsdom and a browser without workers answer in-process through the same
+  // ranking. The agent's own search stays in-process: it runs once per agent
+  // call, never on a keystroke, and its surface is gated off in the shipped
+  // build.
+  const searchRunner = useSearchRunner(searchCorpus)
 
   // The agent's tool surface (add-webmcp-tools, ADR-0036). The declarations are
   // built once per gate flip and each call reads this render's state through a
@@ -1727,7 +1737,7 @@ function App() {
       <SearchSpotlight
         key={activeFolder?.id ?? 'none'}
         open={searchOpen}
-        docs={searchCorpus}
+        runner={searchRunner}
         // The search chord lives on `document`, so it can fire over the tour;
         // closing the tour first keeps two overlays from stacking (add-app-tour).
         onOpen={() => {
