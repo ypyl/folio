@@ -257,6 +257,22 @@ npm run dev
 - [AGENTS.md](AGENTS.md) — how the project is built and kept small
 - [NOTES.md](NOTES.md) — the open backlog, the decisions made against, and accepted costs
 
+## Agents
+
+Folio registers a small tool surface with the browser's model-context interface,
+so an installed agent works with your notes through the app's own actions
+instead of guessing at its DOM: search, read, open, create, edit, append, add and
+tick tasks, set reminders, and ask which page you have open. Every write is
+recorded, with an actor, in the status bar's activity log.
+
+The app provides the tools and nothing else — no chat, no model, no key. The
+conversation belongs to the agent:
+
+- [examples/folio-agent](examples/folio-agent/) — a working browser-extension
+  agent you can load unpacked: a floating panel over the app, an
+  OpenAI-compatible model of your choice, and a smoke test that drives the whole
+  path against this repo.
+
 ## Migrating from Logseq
 
 The app does not import a Logseq graph. A repository script does it once, from a
