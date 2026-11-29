@@ -2,7 +2,7 @@
 // dev server, with a mock standing in for the model endpoint so no real key
 // is needed:
 //
-//   folio tab   -> the extension's MAIN script sees the 11 registered tools
+//   folio tab   -> the extension's MAIN script sees the 12 registered tools
 //   panel page  -> the first-run key form saves key/endpoint/model
 //   chat send   -> the panel lists Folio's tools, the mock model answers with
 //                  one add_task tool call, the panel executes it through the
