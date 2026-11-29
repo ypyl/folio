@@ -550,6 +550,14 @@ page is clean, "Unsaved changes" while it has unsaved edits, "Saving…" while a
 save is in flight, and "Save failed" when the latest save failed. The status
 SHALL stay visible, outside the pane's scroll region.
 
+While the gate that ships it is on, a page whose unsaved edits started from
+text the file no longer holds SHALL report "Edited elsewhere" instead of
+"Unsaved changes": the folder's refresh found the file changed under a dirty
+draft. The label SHALL be a control whose activation replaces the unsaved
+draft with the file's text, and the page then reads clean. The signal SHALL
+clear without an activation once the draft's saved text matches the file again,
+so a save that lands keeps the user's own text without a stale warning.
+
 #### Scenario: The file behind the title is shown
 
 - **GIVEN** a vault file in a nested folder
@@ -577,6 +585,32 @@ SHALL stay visible, outside the pane's scroll region.
 
 - **WHEN** the user scrolls a long page while a save is in flight
 - **THEN** the "Saving…" status stays visible
+
+#### Scenario: An edit made elsewhere is named
+
+- **GIVEN** the gate on, a page open with unsaved edits, and the file changed
+  by another tab or tool
+- **WHEN** the window regains focus and the folder is read again
+- **THEN** the status bar shows "Edited elsewhere" instead of "Unsaved changes"
+
+#### Scenario: Taking the file's text
+
+- **GIVEN** the status bar shows "Edited elsewhere"
+- **WHEN** the user activates the label
+- **THEN** the open page shows the file's text, and the save state reads clean
+
+#### Scenario: Keeping one's own text
+
+- **GIVEN** the status bar shows "Edited elsewhere"
+- **WHEN** the user keeps typing and the save lands
+- **THEN** the signal clears, and the file holds the user's own text
+
+#### Scenario: The gate off shows and does nothing
+
+- **GIVEN** the gate off, a page open with unsaved edits, and the file changed
+  by another tab or tool
+- **WHEN** the window regains focus and the folder is read again
+- **THEN** the status bar shows "Unsaved changes", and no control appears
 
 ### Requirement: Typing a reference offers matching pages
 
