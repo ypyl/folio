@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Folio agent consumer",
+  "version": "0.0.1",
+  "description": "The e2e's stand-in browser agent: sees the tools Folio registers and calls them.",
+  "content_scripts": [
+    {
+      "matches": ["http://localhost:*/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}
