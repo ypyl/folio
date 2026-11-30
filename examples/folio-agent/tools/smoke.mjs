@@ -434,6 +434,46 @@ try {
     const folio = tabs.find((one) => typeof one.url === 'string' && one.url.startsWith('http://localhost'))
     await self.folioAgent.togglePanel(folio)
   })
+
+  // A page that was loaded before the extension has no relay in it: same URL,
+  // nothing listening. The click must say so and open nothing — a panel that
+  // can only print "not listening" is the symptom this replaces — and the page
+  // load itself has to take the warning back down.
+  const scratch = await browser.newPage()
+  await scratch.goto('about:blank')
+  const warned = await worker.evaluate(async (folioUrl) => {
+    const tabs = await chrome.tabs.query({})
+    const blank = tabs.filter((one) => one.url === 'about:blank').at(-1)
+    // The URL claims Folio; the tab is a document no content script joined.
+    await self.folioAgent.togglePanel({ id: blank.id, url: folioUrl })
+    const after = await chrome.tabs.query({})
+    return {
+      badge: await chrome.action.getBadgeText({}),
+      title: await chrome.action.getTitle({}),
+      panels: after.filter((one) => (one.url ?? '').endsWith('/sidepanel.html')).length,
+    }
+  }, `${folio.url}/`)
+  console.log('  warning state:', JSON.stringify(warned))
+  check('a page without the relay warns instead of opening a panel', warned.badge === '!' && warned.panels === 0)
+  check('the warning names the reload', warned.title.includes('reload Folio'))
+
+  await page.reload()
+  await page.waitForLoadState('load')
+  await waitFor(
+    async () => (await worker.evaluate(() => chrome.action.getBadgeText({}))) === '',
+    'the warning to clear on the page load',
+  )
+  check('loading the page clears the warning', true)
+
+  // And the click works again, in the page, with no window.
+  await worker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({})
+    const folio = tabs.find((one) => typeof one.url === 'string' && one.url.startsWith('http://localhost'))
+    await self.folioAgent.togglePanel(folio)
+  })
+  await page.waitForFunction(() => Boolean(document.getElementById('folio-agent-host')?.shadowRoot))
+  check('after the reload the click floats the panel again', true)
+  await scratch.close()
 } catch (error) {
   failures.push(String(error))
   console.error('ERROR', error)

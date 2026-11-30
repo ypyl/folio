@@ -31,7 +31,7 @@ floating.js     the in-page host: overlay, drag, resize, position memory
 panel-window.js the window host, for when Folio is not the active tab
 main.js         MAIN world: wraps registerTool, holds Folio's live tools
 relay.js        the isolated-world bridge between the page and the extension
-background.js   opens the panel, and makes the model call
+background.js   opens the panel where Folio can answer, and makes the model call
 polyfill.js     @w3c/webmcp-polyfill, vendored (Apache-2.0): the shim
 ```
 
@@ -45,7 +45,9 @@ CORS headers for the Folio origin.
 2. Open `edge://extensions` or `chrome://extensions`, turn on **Developer
    mode**, **Load unpacked** → this folder.
 3. Reload your Folio window once: the extension joins a page as it loads, so an
-   already-open window cannot see it.
+   already-open window cannot see it. Until then the toolbar icon shows a `!`
+   badge instead of opening a panel it could not fill — reload the page and the
+   badge goes away on its own.
 4. Click the toolbar icon (or, in an installed app window with no toolbar,
    the browser menu → **Extensions → Folio Agent**).
 5. Paste an API key. The endpoint and model arrive prefilled as OpenCode Go
@@ -68,6 +70,9 @@ width, and one stable OpenCode session id across a conversation.
 ## Notes
 
 - The agent finds Folio in **any window** and uses the one touched last.
+- A click never opens a panel that cannot reach Folio. If no open Folio page has
+  the extension in it yet, the toolbar shows the `!` badge and the title says to
+  reload the page; nothing opens, and nothing half-works.
 - Nothing it can do deletes or renames a file: the surface refuses, and Folio's
   status bar names whatever was done.
 - `polyfill.js` is a vendored copy of

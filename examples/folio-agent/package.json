@@ -1,6 +1,6 @@
 {
   "name": "folio-agent",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "private": true,
   "description": "Folio's agent example: a browser extension that works with your notes through the app's own tool surface. Loaded unpacked, never published; the API key lives in the browser.",
   "type": "module",
