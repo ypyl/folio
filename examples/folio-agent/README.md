@@ -73,6 +73,9 @@ width, and one stable OpenCode session id across a conversation.
 - A click never opens a panel that cannot reach Folio. If no open Folio page has
   the extension in it yet, the toolbar shows the `!` badge and the title says to
   reload the page; nothing opens, and nothing half-works.
+- The panel names the build it is running: the floating titlebar shows it, the
+  window host puts it in the window title, and the settings form spells it out.
+  It comes from `manifest.json`, so it is always the version the browser loaded.
 - Nothing it can do deletes or renames a file: the surface refuses, and Folio's
   status bar names whatever was done.
 - `polyfill.js` is a vendored copy of

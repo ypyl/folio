@@ -228,6 +228,16 @@ try {
   })
   check('the action opens the panel window', panel.url().endsWith('/sidepanel.html'))
   check('first run asks for the key', await panel.locator('#key').isVisible())
+  // The build names itself from the manifest it was loaded from.
+  const version = await worker.evaluate(() => chrome.runtime.getManifest().version)
+  check(
+    'the window names the extension build',
+    (await panel.title()) === `Folio Agent v${version}`,
+  )
+  check(
+    'the setup screen names the extension build',
+    (await panel.locator('#setup-version').textContent()) === `extension v${version}`,
+  )
   check('first run shows no chat', !(await panel.locator('#chat').isVisible()))
   const prefill = await panel.evaluate(() => {
     const shadow = document.getElementById('root').shadowRoot
@@ -284,10 +294,12 @@ try {
       composer: Boolean(shadow.getElementById('composer')),
       // Inside the app's DOM, above it, and neither side's styles leak.
       fixed: getComputedStyle(document.getElementById('folio-agent-host')).position,
+      version: shadow.getElementById('version').textContent,
     }
   })
   check('the floating panel is chat-ready with the saved key', floating.chat === true)
   check('the floating panel sits over the app', floating.fixed === 'fixed')
+  check('the floating titlebar names the build', floating.version === `v${version}`)
 
   // The transcript's bar is the panel's own, not the platform's grey slab. A
   // thumb's colours live in ::-webkit-scrollbar-thumb, which getComputedStyle

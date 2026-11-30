@@ -65,6 +65,7 @@ const CSS = `
 }
 .titlebar:active { cursor: grabbing; }
 .titlebar .name { flex: 1; letter-spacing: 0.04em; text-transform: uppercase; font-size: 11px; }
+.titlebar .version { font-size: 11px; color: var(--muted); margin-right: 4px; }
 .titlebar button {
   border: 0; background: none; color: var(--muted); font: inherit;
   cursor: pointer; padding: 0 4px; line-height: 1;
@@ -172,6 +173,7 @@ const MARKUP = `
 <div class="wrap" part="wrap">
   <div class="titlebar" data-drag>
     <span class="name">Folio Agent</span>
+    <span id="version" class="version"></span>
     <button type="button" data-collapse title="Collapse" aria-label="Collapse the panel">
       <svg viewBox="0 0 12 12" aria-hidden="true" class="glyph">
         <line x1="2" y1="6" x2="10" y2="6" />
@@ -205,6 +207,7 @@ const MARKUP = `
     <input id="model" type="text" placeholder="deepseek-v4.1-flash" />
     <button type="submit" id="save">Save and start</button>
     <p id="setup-error" class="error" hidden></p>
+    <p id="setup-version" class="hint" title="The extension build, from its manifest"></p>
   </form>
 
   <div id="chat" hidden>
@@ -241,6 +244,11 @@ export async function mountPanel(host, { tools, floating = false }) {
   // grip, and only it is positioned over the page.
   if (!floating) shadow.querySelector('.grip').classList.add('hidden')
   const log = $('log')
+  // The build names itself from its own manifest: one source, so the shown
+  // version cannot drift from the one the browser loaded.
+  const version = `v${chrome.runtime.getManifest().version}`
+  $('version').textContent = version
+  $('setup-version').textContent = `extension ${version}`
 
   let settings = null
   let messages = []

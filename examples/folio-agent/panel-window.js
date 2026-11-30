@@ -2,6 +2,10 @@
 // not the active tab. Its tools go through the tab's relay, which is what the
 // in-page host does directly.
 
+// The window's own titlebar carries the build, since the panel's titlebar — the
+// one that shows it in the floating host — is hidden here.
+document.title = `Folio Agent v${chrome.runtime.getManifest().version}`
+
 const FOLIO_URL = /^(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/|https:\/\/[^/]+\/)/
 
 const RELOAD_HINT =
