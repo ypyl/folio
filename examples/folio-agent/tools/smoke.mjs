@@ -338,6 +338,77 @@ try {
     Math.abs(dragged.right - (before.right - 120)) < 4 &&
       Math.abs(dragged.bottom - (before.bottom - 80)) < 4,
   )
+  // Folding keeps the titlebar and nothing behind it: the panel is exactly as
+  // tall as its bar, so no sliver of the body shows under it.
+  const collapseBox = await page.evaluate(() => {
+    const button = document
+      .getElementById('folio-agent-host')
+      .shadowRoot.querySelector('[data-collapse]')
+      .getBoundingClientRect()
+    return { x: button.x + button.width / 2, y: button.y + button.height / 2 }
+  })
+  await pointerAt(page, collapseBox.x, collapseBox.y)
+  await page.mouse.down()
+  await page.mouse.up()
+  const folded = await page.evaluate(() => {
+    const host = document.getElementById('folio-agent-host')
+    return {
+      host: host.getBoundingClientRect().height,
+      bar: host.shadowRoot.querySelector('.titlebar').offsetHeight,
+      body: getComputedStyle(host.shadowRoot.getElementById('chat')).display,
+    }
+  })
+  check(
+    'folding leaves just the titlebar',
+    Math.abs(folded.host - folded.bar) < 1 && folded.body === 'none',
+  )
+
+  // Moving a folded panel must not unfold it: the expanded minimum is the
+  // unfolded box's, and running the bar's height through it springs the panel
+  // open under a pointer that only meant to move it. Drag it down, so the bar
+  // stays on screen for the click that unfolds it.
+  const foldedBar = await page.evaluate(() => {
+    const box = document.getElementById('folio-agent-host').getBoundingClientRect()
+    return { x: box.x + 40, y: box.y + 12, right: box.right, bottom: box.bottom }
+  })
+  await pointerAt(page, foldedBar.x, foldedBar.y)
+  await page.mouse.down()
+  await page.mouse.move(foldedBar.x + 40, foldedBar.y + 70, { steps: 6 })
+  await page.mouse.up()
+  const movedFolded = await page.evaluate(() => {
+    const host = document.getElementById('folio-agent-host')
+    const box = host.getBoundingClientRect()
+    return {
+      height: box.height,
+      right: box.right,
+      bottom: box.bottom,
+      body: getComputedStyle(host.shadowRoot.getElementById('chat')).display,
+    }
+  })
+  check(
+    'a folded panel moves without unfolding',
+    Math.abs(movedFolded.height - folded.bar) < 1 &&
+      movedFolded.body === 'none' &&
+      Math.abs(movedFolded.right - (foldedBar.right + 40)) < 4 &&
+      Math.abs(movedFolded.bottom - (foldedBar.bottom + 70)) < 4,
+  )
+
+  // Unfolding returns the height the panel had, not the bar's.
+  const unfoldBox = await page.evaluate(() => {
+    const button = document
+      .getElementById('folio-agent-host')
+      .shadowRoot.querySelector('[data-collapse]')
+      .getBoundingClientRect()
+    return { x: button.x + button.width / 2, y: button.y + button.height / 2 }
+  })
+  await pointerAt(page, unfoldBox.x, unfoldBox.y)
+  await page.mouse.down()
+  await page.mouse.up()
+  const unfolded = await page.evaluate(
+    () => document.getElementById('folio-agent-host').getBoundingClientRect().height,
+  )
+  check('unfolding restores the height it had', Math.abs(unfolded - before.height) < 1)
+
 
   // Aim at the grip's own box, measured now: the panel is dragged before this,
   // and a stale corner would land beside the grip rather than on it.

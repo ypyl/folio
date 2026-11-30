@@ -58,6 +58,13 @@ const CSS = `
   font: 14px/1.45 system-ui, sans-serif;
 }
 .wrap.win .titlebar { display: none; }
+/* Folded, the panel is its titlebar and nothing else. Hiding the body rather
+   than letting the box clip it is what keeps a sliver of the form or the
+   transcript from showing under the bar, and the bar drops its border so the
+   panel edge is the only line left. */
+.wrap.collapsed #setup,
+.wrap.collapsed #chat { display: none; }
+.wrap.collapsed .titlebar { border-bottom: 0; }
 .titlebar {
   display: flex; align-items: center; gap: 6px; padding: 6px 8px;
   background: var(--panel); border-bottom: 1px solid var(--line);

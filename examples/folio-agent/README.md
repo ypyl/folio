@@ -14,8 +14,9 @@ agent lives in the app.
   performs its own actions — so a write lands in the draft, the save, the index,
   and the activity record exactly as a keystroke would (ADR-0036).
 - **A floating panel over the app.** One shadow-root overlay: draggable by its
-  titlebar, resizable by its corner grip, position remembered. The page's DOM
-  hosts it; neither side's CSS can reach the other.
+  titlebar, resizable by its corner grip, foldable down to that titlebar,
+  position remembered. The page's DOM hosts it; neither side's CSS can reach the
+  other.
 - **No flags, no origin trial.** Chromium ships `document.modelContext` behind a
   trial a static deploy cannot join, so the extension injects the W3C polyfill
   where the native interface is absent. A browser agent could not use a shim —
@@ -64,7 +65,7 @@ A real Chromium with the extension loaded, against the Folio dev server of the
 repository this folder lives in, with a mock endpoint standing in for the model
 — no key required. It proves the whole path end to end: the key form, the twelve
 tools, `add_task` through Folio's real write path, the record's entry, the
-floating panel's drag and resize, a cleaned transcript keeping the panel's
+floating panel's drag, resize, and fold, a cleaned transcript keeping the panel's
 width, and one stable OpenCode session id across a conversation.
 
 ## Notes

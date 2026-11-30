@@ -12,6 +12,12 @@ const PANEL_KEY = 'folio-agent-panel'
 const DEFAULT_BOX = { width: 420, height: 560, right: 24, bottom: 76 }
 
 let host = null
+// Folded, the panel is exactly its titlebar: the body is hidden, not squeezed
+// behind the bar, and the box a drag works from is the bar's own height.
+let collapsed = false
+// The height an unfolded panel returns to. Kept apart from the host's height
+// because that one is the bar's while folded.
+let unfoldedHeight = DEFAULT_BOX.height
 
 const send = (type, name, input) =>
   new Promise((resolve) => {
@@ -90,6 +96,7 @@ async function ensureHost() {
     module.mountPanel(host, { tools, floating: true }),
   )
   await place(box)
+  unfoldedHeight = clampBox(box).height
   wireDrag()
   return host
 }
@@ -100,11 +107,14 @@ function wireDrag() {
   const shadow = host.shadowRoot
   const bar = shadow.querySelector('[data-drag]')
   const grip = shadow.querySelector('[data-grip]')
+  const wrap = shadow.querySelector('.wrap')
   if (!bar || !grip) return
 
   const startBox = () => ({
     width: host.offsetWidth,
-    height: host.offsetHeight,
+    // A folded panel reports the bar's height; the box to remember is the one
+    // it will unfold into.
+    height: collapsed ? unfoldedHeight : host.offsetHeight,
     right: window.innerWidth - host.getBoundingClientRect().right,
     bottom: window.innerHeight - host.getBoundingClientRect().bottom,
   })
@@ -112,7 +122,11 @@ function wireDrag() {
   const style = (box) => {
     const next = clampBox(box)
     host.style.width = `${next.width}px`
-    host.style.height = `${next.height}px`
+    // The expanded minimum belongs to the unfolded box: running a folded panel's
+    // height through it is the panel springing open under a pointer that only
+    // wanted to move it.
+    host.style.height = `${collapsed ? bar.offsetHeight : next.height}px`
+    if (!collapsed) unfoldedHeight = next.height
     host.style.right = `${next.right}px`
     host.style.bottom = `${next.bottom}px`
     return next
@@ -162,9 +176,10 @@ function wireDrag() {
   })
 
   shadow.querySelector('[data-collapse]').addEventListener('click', () => {
-    const collapsed = host.style.height === '44px'
-    host.style.height = collapsed ? `${clampBox(startBox()).height}px` : '44px'
-    shadow.querySelector('.grip').style.display = collapsed ? '' : 'none'
+    collapsed = !collapsed
+    wrap.classList.toggle('collapsed', collapsed)
+    grip.style.display = collapsed ? 'none' : ''
+    host.style.height = `${collapsed ? bar.offsetHeight : unfoldedHeight}px`
   })
 }
 
