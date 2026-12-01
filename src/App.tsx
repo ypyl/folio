@@ -9,6 +9,7 @@ import { PaneCollapseToggle } from './components/PaneCollapseToggle'
 import { SearchSpotlight } from './components/SearchSpotlight'
 import { SearchResultsView } from './components/SearchResultsView'
 import { ConfirmReminderReplace } from './components/ConfirmReminderReplace'
+import { ConfirmReload } from './components/ConfirmReload'
 import { StatusBar } from './components/StatusBar'
 import { CompactBar } from './components/CompactBar'
 import { CompactNavBar } from './components/CompactNavBar'
@@ -130,10 +131,8 @@ function App() {
   // Every read and write of the vault's notes goes through the traced storage,
   // so the log sees the whole conversation with the folder (design D1).
   const storage = session?.storage ?? rawStorage
-  const { graph, savePage, saveBoard, pins, reminders, saveReminders, togglePin } = useIndex(
-    storage,
-    session ?? undefined,
-  )
+  const { graph, savePage, saveBoard, pins, reminders, saveReminders, reloadPage, togglePin } =
+    useIndex(storage, session ?? undefined)
   // What an agent did on the user's behalf, newest first (add-agent-activity-log,
   // release-agent-tools: the surface ships, so every session keeps the record).
   const activity = useActivity(session)
@@ -255,7 +254,7 @@ function App() {
   // a render version so the editor's initial content and the indicator
   // update. useState holds the store so render reads need no ref.
   const [drafts] = useState(() => new DraftStore())
-  const [, setDraftVersion] = useState(0)
+  const [draftVersion, setDraftVersion] = useState(0)
   // The draft render version's bump, stable so the writer hook's effect keys
   // on the folder and not on it.
   const bumpDraftVersion = useCallback(() => setDraftVersion((v) => v + 1), [])
@@ -279,7 +278,7 @@ function App() {
   // away. App hands it the folder's storage, the write-through paths, and the
   // draft version's bump, and reads back the board's save state. Declared
   // before the handlers that schedule or baseline through it.
-  const { schedulePage, scheduleBoard, boardSaveState, boardOpened } = useWriters({
+  const { schedulePage, cancelPage, scheduleBoard, boardSaveState, boardOpened } = useWriters({
     drafts,
     storage: activeFolder?.storage,
     savePage,
@@ -845,6 +844,82 @@ function App() {
     setDraftVersion((v) => v + 1)
     setSeedVersion((v) => v + 1)
   }, [activePath, diskContent, drafts])
+
+  // Reloading the open page from the folder
+  // (reload-the-open-page-from-disk): one file read through the folder's own
+  // storage, folded into the index so its references follow, and the pane
+  // remounted on it. The read is the whole cost of the press - nothing here
+  // runs on a keystroke - and nothing is written: the file is the text that
+  // wins.
+  const [pendingReload, setPendingReload] = useState<string | null>(null)
+  // The failure is derived, never timed (design D6): the path it happened on and
+  // the draft version at that moment. Every page change, edit, and save moves
+  // that version, so the report clears without an effect, a timer, or a store.
+  const [reloadFailure, setReloadFailure] = useState<{ path: string; version: number } | null>(null)
+  // Read by the callbacks that resolve after an await: a read that lands after
+  // another page opened reseeds nothing and reports nothing.
+  const draftVersionRef = useRef(draftVersion)
+  /* oxlint-disable-next-line react/refs */
+  draftVersionRef.current = draftVersion
+
+  const reloadFromDisk = useCallback(
+    async (path: string) => {
+      const reader = rawStorage
+      if (!reader) return
+      try {
+        const text = await reader.read(path)
+        if (activePathRef.current !== path) return
+        // The file's text is the page's own now: the draft is clean from it, so
+        // a pending debounced write is dropped by its compare-skip instead of
+        // carrying the discarded edits over the file. The cancel makes that
+        // true even for a flush that fires mid-read (design D4).
+        cancelPage(path)
+        drafts.reseed(path, text)
+        setDraftVersion((v) => v + 1)
+        setSeedVersion((v) => v + 1)
+        setReloadFailure(null)
+        // The index takes the same text, so the page's references, backlinks,
+        // and Contents follow. Not awaited: the pane is already on the text.
+        void reloadPage(path, text)
+      } catch {
+        // The page keeps its own text and its draft (design D6): a read that
+        // failed changed nothing.
+        if (activePathRef.current !== path) return
+        setReloadFailure({ path, version: draftVersionRef.current })
+      }
+    },
+    [rawStorage, drafts, reloadPage, cancelPage],
+  )
+
+  // The press (design D4): a page with unsaved edits asks before they go, a page
+  // with nothing unsaved takes the file at once. `saving` is not unsaved: the
+  // write in flight already carries the text the file has.
+  const handleReload = useCallback(() => {
+    const path = activePathRef.current
+    if (path === null) return
+    const draft = drafts.get(path)
+    if (draft !== undefined && draft.status !== 'clean' && draft.status !== 'saving') {
+      setPendingReload(path)
+      return
+    }
+    void reloadFromDisk(path)
+  }, [drafts, reloadFromDisk])
+
+  const confirmReload = useCallback(() => {
+    const path = pendingReload
+    setPendingReload(null)
+    if (path !== null) void reloadFromDisk(path)
+  }, [pendingReload, reloadFromDisk])
+
+  const reloadFailed =
+    reloadFailure !== null &&
+    reloadFailure.path === activePath &&
+    reloadFailure.version === draftVersion
+  // Offered only for an open page the folder holds a file for: the index lists
+  // it as a page (a board and an asset are not pages), and the results view, the
+  // board view, the no-folder state, and a page with no file yet have nothing to
+  // re-read.
+  const canReload = mode === 'page' && activePath !== null && graph?.pages.has(activePath) === true
   // The pane's identity: which page, and which seed. Changing either remounts
   // the editor with the seed it is handed, and nothing else does.
   const paneKey = `${page?.path ?? ''}#${seedVersion}`
@@ -1701,6 +1776,10 @@ function App() {
           // build, so the label and its control are never gated.
           conflicted={mode === 'page' && pageConflict}
           onTakeDisk={takeDiskVersion}
+          // Using the file it reads (reload-the-open-page-from-disk): App
+          // decides when the item has a file, so the bar renders from the prop.
+          onReload={canReload ? handleReload : undefined}
+          reloadFailed={mode === 'page' && reloadFailed}
           // The active vault's name and the notes it holds: the index's page
           // count once it lands, and the folder's own count of notes by the same
           // rule before that (count-the-folders-notes-in-the-status-bar).
@@ -1745,6 +1824,16 @@ function App() {
           to={pendingReminder}
           onCancel={() => setPendingReminder(null)}
           onConfirm={confirmReminderReplace}
+        />
+      ) : null}
+      {/* The reload confirmation (reload-the-open-page-from-disk, design D4): a
+          page with unsaved edits waits here until the user accepts that the
+          file's text replaces them. */}
+      {pendingReload !== null && pendingReload === activePath ? (
+        <ConfirmReload
+          page={pendingReload.slice(pendingReload.lastIndexOf('/') + 1)}
+          onCancel={() => setPendingReload(null)}
+          onConfirm={confirmReload}
         />
       ) : null}
       {/* The app tour (add-app-tour): a modal overlay over the shell while

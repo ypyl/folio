@@ -39,6 +39,10 @@ export function useWriters({
   /** Schedule a page's text for its debounced write. Nothing when no writer
    *  is live (no folder), exactly what the inline call did. */
   schedulePage: (path: string, content: string) => void
+  /** Forget a page's scheduled write (reload-the-open-page-from-disk, design
+   *  D4): the text the file now holds replaced it, so writing it would put the
+   *  discarded edits back. */
+  cancelPage: (path: string) => void
   /** Schedule a board's scene for its debounced write, and mark the board
    *  saving. Panning never reaches here (the board view filters camera-only
    *  changes), so this runs once per real edit. */
@@ -55,6 +59,10 @@ export function useWriters({
 
   const schedulePage = useCallback((path: string, content: string) => {
     saverRef.current?.schedule(path, content)
+  }, [])
+
+  const cancelPage = useCallback((path: string) => {
+    saverRef.current?.cancel(path)
   }, [])
 
   const scheduleBoard = useCallback((path: string, scene: string) => {
@@ -139,5 +147,5 @@ export function useWriters({
     }
   }, [session])
 
-  return { schedulePage, scheduleBoard, boardSaveState, boardOpened }
+  return { schedulePage, cancelPage, scheduleBoard, boardSaveState, boardOpened }
 }

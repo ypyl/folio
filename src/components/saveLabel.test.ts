@@ -65,4 +65,31 @@ describe('saveStateLabel', () => {
       saveStateLabel({ saveState: 'clean', newPage: false, indexing: false, conflicted: true }),
     ).toBeNull()
   })
+
+  // The reload report (reload-the-open-page-from-disk, design D6): the reader
+  // asked for the file and did not get it, so it is the bar's news even while
+  // the page has unsaved edits; the folder's own phases still outrank it.
+  it('names a failed reload ahead of the save state', () => {
+    expect(
+      saveStateLabel({ saveState: 'dirty', newPage: false, indexing: false, reloadFailed: true }),
+    ).toBe('Reload failed')
+    expect(
+      saveStateLabel({ saveState: 'clean', newPage: false, indexing: false, reloadFailed: true }),
+    ).toBe('Reload failed')
+  })
+
+  it('keeps the folder phases above a failed reload', () => {
+    expect(
+      saveStateLabel({
+        saveState: 'clean',
+        newPage: false,
+        indexing: true,
+        restoring: true,
+        reloadFailed: true,
+      }),
+    ).toBe('Opening your notes…')
+    expect(
+      saveStateLabel({ saveState: 'clean', newPage: false, indexing: true, reloadFailed: true }),
+    ).toBe('Indexing notes…')
+  })
 })

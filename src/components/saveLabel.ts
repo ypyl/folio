@@ -24,6 +24,7 @@ export function saveStateLabel({
   indexing,
   restoring = false,
   conflicted = false,
+  reloadFailed = false,
 }: {
   saveState: DraftStatus
   newPage: boolean
@@ -37,9 +38,15 @@ export function saveStateLabel({
    *  folder phases or a failed save, and never for a draft that is not dirty:
    *  a save in flight or failed is its own, more actionable state. */
   conflicted?: boolean
+  /** The latest reload from disk could not read the file
+   *  (reload-the-open-page-from-disk, design D6). It outranks the save states:
+   *  the reader asked for the file and did not get it, and the draft's own
+   *  state is unchanged by the attempt. */
+  reloadFailed?: boolean
 }): string | null {
   if (restoring) return 'Opening your notes…'
   if (indexing) return 'Indexing notes…'
+  if (reloadFailed) return 'Reload failed'
   if (saveState === 'clean') return null
   if (saveState === 'dirty' && conflicted) return EDITED_ELSEWHERE
   if (saveState === 'dirty' && newPage) return 'New page: created on first save'

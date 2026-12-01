@@ -235,6 +235,63 @@ describe('useIndex', () => {
     expect(result.current.graph?.pages.get('pages/a.md')?.content).toBe('v1')
   })
 
+  it('reloadPage folds text read from disk into the index and writes nothing', async () => {
+    const tree = buildTree({ pages: { 'a.md': 'v1 #One', 'b.md': 'see #One' } })
+    const storage = vault(tree)
+    const { result } = renderHook(() => useIndex(storage))
+    await waitFor(() => expect(result.current.graph?.pages.has('pages/a.md')).toBe(true))
+    // Another tool edits the file while the tab stays focused: no scan happens.
+    await fileOf(tree, 'pages/a.md').writeContent('v2 #One #New')
+    const text = await storage.read('pages/a.md')
+    const write = vi.spyOn(storage, 'write')
+    const list = vi.spyOn(storage, 'list')
+
+    let ok = false
+    await act(async () => {
+      ok = await result.current.reloadPage('pages/a.md', text)
+    })
+    expect(ok).toBe(true)
+    expect(write).not.toHaveBeenCalled()
+    expect(list).not.toHaveBeenCalled()
+    expect(result.current.graph?.pages.get('pages/a.md')?.content).toBe('v2 #One #New\n\n')
+    expect(result.current.graph?.backlinks.get('new')).toEqual(['pages/a.md'])
+  })
+
+  it('reloadPage reports false when the index cannot take the page', async () => {
+    const tree = buildTree({ pages: { 'a.md': 'v1' } })
+    const storage = vault(tree)
+    const { result } = renderHook(() => useIndex(storage))
+    await waitFor(() => expect(result.current.graph?.pages.has('pages/a.md')).toBe(true))
+    vi.spyOn(storage, 'stat').mockRejectedValueOnce(new Error('gone'))
+
+    let ok = true
+    await act(async () => {
+      ok = await result.current.reloadPage('pages/a.md', 'v2')
+    })
+    expect(ok).toBe(false)
+    expect(result.current.graph?.pages.get('pages/a.md')?.content).toBe('v1')
+  })
+
+  it('drops a reload that lands after a folder switch', async () => {
+    const treeA = buildTree({ pages: { 'a.md': 'a' } })
+    const treeB = buildTree({ pages: { 'b.md': 'b' } })
+    const { result, rerender } = renderHook(({ storage }) => useIndex(storage), {
+      initialProps: { storage: vault(treeA) },
+    })
+    await waitFor(() => expect(result.current.graph?.pages.has('pages/a.md')).toBe(true))
+    const staleReload = result.current.reloadPage
+
+    rerender({ storage: vault(treeB) })
+    await waitFor(() => expect(result.current.graph?.pages.has('pages/b.md')).toBe(true))
+
+    await act(async () => {
+      await staleReload('pages/a.md', 'reloaded a')
+    })
+    // The new folder's index is untouched by the old folder's read.
+    expect(result.current.graph?.pages.has('pages/a.md')).toBe(false)
+    expect(result.current.graph?.pages.get('pages/b.md')?.content).toBe('b')
+  })
+
   it('a save targeting an idle index reports false', async () => {
     const { result } = renderHook(() => useIndex(undefined))
     expect(await result.current.savePage('pages/a.md', 'x')).toBe(false)

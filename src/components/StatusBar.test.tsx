@@ -125,6 +125,58 @@ describe('StatusBar', () => {
       expect(status.textContent).toBe('Save failed')
       expect(status.tagName).toBe('SPAN')
     })
+
+    // The reload report (reload-the-open-page-from-disk, design D6): a plain
+    // status line, outranking the save states because the draft's own state did
+    // not change.
+    it('reports a failed reload ahead of the save state', () => {
+      render(<StatusBar pagePath="a.md" saveState="dirty" reloadFailed />)
+      expect(screen.getByRole('status').textContent).toBe('Reload failed')
+    })
+
+    it('keeps the folder phases above the reload report', () => {
+      render(<StatusBar pagePath="a.md" indexing reloadFailed />)
+      expect(screen.getByRole('status').textContent).toBe('Indexing notes…')
+    })
+
+    it('keeps a failed reload ahead of the conflict control', () => {
+      render(
+        <StatusBar
+          pagePath="a.md"
+          saveState="dirty"
+          conflicted
+          reloadFailed
+          onTakeDisk={() => {}}
+        />,
+      )
+      const status = screen.getByRole('status')
+      expect(status.textContent).toBe('Reload failed')
+      expect(status.tagName).toBe('SPAN')
+    })
+  })
+
+  describe('reload control (reload-the-open-page-from-disk)', () => {
+    it('carries the control in the path group, named for the file and the read', () => {
+      const onReload = vi.fn()
+      const { container } = render(<StatusBar pagePath="notes/Deep/2026.md" onReload={onReload} />)
+      const control = screen.getByRole('button', { name: 'Reload 2026.md from disk' })
+      // The press sits on the file it reads: the crumb's own group, after the
+      // name segment.
+      expect(control.parentElement).toBe(container.querySelector(`.${styles.path}`))
+      expect(control.textContent).toBe('⟳')
+      fireEvent.click(control)
+      expect(onReload).toHaveBeenCalledOnce()
+    })
+
+    it('carries no control without the action', () => {
+      render(<StatusBar pagePath="notes/Deep/2026.md" />)
+      expect(screen.queryByRole('button', { name: /Reload .* from disk/ })).toBeNull()
+    })
+
+    it('carries no control without a path', () => {
+      render(<StatusBar pagePath={null} onReload={() => {}} />)
+      expect(screen.queryByRole('button', { name: /Reload .* from disk/ })).toBeNull()
+    })
   })
 
   describe('vault group', () => {

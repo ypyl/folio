@@ -24,6 +24,7 @@ import {
   resolveBoardPath,
   resolveReferencePath,
   stem,
+  applyPageText,
   upsertBoard,
   upsertPage,
   upsertPins,
@@ -722,6 +723,62 @@ describe('buildIndex (diff-rescan)', () => {
     }
     await expect(failWrite).rejects.toThrow('denied')
     expect(first.graph.pages.get('pages/a.md')!.content).toBe('v1')
+  })
+})
+
+describe('an on-demand page reload (reload-the-open-page-from-disk)', () => {
+  it('folds text read from the folder into the index without writing it back', async () => {
+    const root = buildTree({ pages: { 'a.md': 'v1 #One', 'b.md': 'see #One' } })
+    const storage = vault(root)
+    const first = await buildIndex(storage)
+    const write = vi.spyOn(storage, 'write')
+    const list = vi.spyOn(storage, 'list')
+    // The text an outside tool wrote, read by the caller as the file stands.
+    await storage.write('pages/a.md', 'v2 #One #New')
+    const text = await storage.read('pages/a.md')
+    const reloaded = await applyPageText(storage, first, 'pages/a.md', text)
+    expect(write).toHaveBeenCalledTimes(1) // the outside edit alone
+    expect(list).not.toHaveBeenCalled()
+    const page = reloaded.graph.pages.get('pages/a.md')!
+    expect(page.content).toBe('v2 #One #New\n\n')
+    expect(page.links).toEqual([
+      { target: 'One', via: 'word' },
+      { target: 'New', via: 'word' },
+    ])
+    // The reverse indexes follow the file, exactly as a save's would.
+    expect(reloaded.graph.backlinks.get('new')).toEqual(['pages/a.md'])
+    expect(reloaded.graph.backlinks.get('one')).toEqual(['pages/a.md', 'pages/b.md'])
+    // Carried over by identity: the rest of the vault is untouched.
+    expect(reloaded.graph.pages.get('pages/b.md')).toBe(first.graph.pages.get('pages/b.md'))
+  })
+
+  it('heals the snapshot so the next refresh skips the reloaded file', async () => {
+    const root = buildTree({ pages: { 'a.md': 'v1' } })
+    const storage = vault(root)
+    const first = await buildIndex(storage)
+    await storage.write('pages/a.md', 'v2')
+    const reloaded = await applyPageText(
+      storage,
+      first,
+      'pages/a.md',
+      await storage.read('pages/a.md'),
+    )
+    const refreshed = await buildIndex(storage, reloaded)
+    expect(refreshed.graph.pages.get('pages/a.md')).toBe(reloaded.graph.pages.get('pages/a.md'))
+  })
+
+  it('drops a reference the file no longer carries', async () => {
+    const root = buildTree({ pages: { 'a.md': 'see #Old', 'b.md': 'other #Old' } })
+    const storage = vault(root)
+    const first = await buildIndex(storage)
+    await storage.write('pages/a.md', 'nothing to see')
+    const reloaded = await applyPageText(
+      storage,
+      first,
+      'pages/a.md',
+      await storage.read('pages/a.md'),
+    )
+    expect(reloaded.graph.backlinks.get('old')).toEqual(['pages/b.md'])
   })
 })
 

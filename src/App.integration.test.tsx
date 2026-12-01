@@ -5,6 +5,7 @@ import styles from './components/JournalCalendar.module.css'
 import sidebarStyles from './components/Sidebar.module.css'
 import railStyles from './components/FolderRail.module.css'
 import metaStyles from './components/MetaPanel.module.css'
+import statusBarStyles from './components/StatusBar.module.css'
 import { FakeFileHandle, buildTree, type FakeDirectoryHandle } from './vault/fakeHandle'
 import { FileSystemVaultStorage } from './vault/fs'
 import { dayLabel, monthYearLabel } from './components/months'
@@ -1057,6 +1058,173 @@ describe('the elsewhere-edit signal (warn-a-dirty-page-changed-elsewhere)', () =
     })
     expect(await (await file.getFile()).text()).toBe('mine, and saved\n\n')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('reloading the open page from disk (reload-the-open-page-from-disk)', () => {
+  it('shows the file text a focused tab had not read, and writes nothing', async () => {
+    const write = vi.spyOn(FileSystemVaultStorage.prototype, 'write')
+    try {
+      render(<App />)
+      const tree = await openFixture()
+      fireEvent.click(await screen.findByRole('button', { name: 'Welcome' }))
+      await waitFor(() => expect(editor().content).toContain('This is Folio'))
+
+      // Another tool edits the file while the tab stays focused: no scan runs,
+      // so the pane and the index both still hold the old text.
+      const file = pagesDir(tree).children.get('Welcome.md') as FakeFileHandle
+      await act(async () => {
+        await file.writeContent('written outside\n')
+      })
+      expect(editor().content).toContain('This is Folio')
+
+      // The control sits in the bar's path group, named for the file it reads.
+      fireEvent.click(screen.getByRole('button', { name: 'Reload Welcome.md from disk' }))
+      await waitFor(() => expect(editor().content).toBe('written outside\n\n'))
+      // The page reads clean, and taking the file's text is a read, not a save.
+      await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+      expect(await (await file.getFile()).text()).toBe('written outside\n')
+      expect(vaultWrites(write)).toEqual([])
+    } finally {
+      write.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('brings the reloaded page\u2019s references with it', async () => {
+    render(<App />)
+    const tree = await openFixture()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ideas' }))
+    await waitFor(() => expect(editor().content).toContain('#Folio could show'))
+
+    const file = pagesDir(tree).children.get('Ideas.md') as FakeFileHandle
+    await act(async () => {
+      await file.writeContent('A new thought about #Reading.\n')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Reload Ideas.md from disk' }))
+    await waitFor(() => expect(editor().content).toContain('A new thought about'))
+    // The index re-parsed the page: its forward link is in the Links list.
+    expect(links().getByRole('button', { name: 'Reading' })).toBeTruthy()
+  })
+
+  it('is offered only for an open page the folder holds', async () => {
+    render(<App />)
+    await openFixture(buildTree({ ...FIXTURE, boards: { 'Plan.excalidraw': '{}' } }))
+    // Today's journal has no file yet: nothing to re-read.
+    expect(screen.queryByRole('button', { name: /^Reload .* from disk$/ })).toBeNull()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Welcome' }))
+    await screen.findByRole('button', { name: 'Reload Welcome.md from disk' })
+
+    // A board is not a page.
+    boardInstances.list.length = 0
+    fireEvent.click(filesSection().getByRole('button', { name: 'Plan.excalidraw' }))
+    await screen.findByTestId('board-view')
+    expect(screen.queryByRole('button', { name: /^Reload .* from disk$/ })).toBeNull()
+  })
+
+  it('carries no control on the no-folder state', async () => {
+    vi.stubGlobal('showDirectoryPicker', vi.fn())
+    try {
+      render(<App />)
+      await screen.findByText('Open a folder to begin.')
+      expect(screen.queryByRole('button', { name: /^Reload .* from disk$/ })).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('asks before discarding unsaved edits, and cancelling keeps them', async () => {
+    render(<App />)
+    const tree = await openFixture()
+    fireEvent.click(await screen.findByRole('button', { name: 'Welcome' }))
+    await waitFor(() => expect(editor().content).toContain('This is Folio'))
+    editor().emitChange('mine, unsaved')
+    const dirty = await screen.findByRole('status')
+    expect(dirty.textContent).toBe('Unsaved changes')
+
+    const file = pagesDir(tree).children.get('Welcome.md') as FakeFileHandle
+    await act(async () => {
+      await file.writeContent('written outside\n')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Reload Welcome.md from disk' }))
+
+    // The question names the page and the loss, and the page keeps its text
+    // while it is open.
+    const dialog = await screen.findByRole('dialog', { name: 'Reload from disk?' })
+    expect(dialog.textContent).toContain('Welcome.md')
+    expect(dialog.textContent).toContain('unsaved edits')
+    expect(editor().content).toBe('mine, unsaved')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'Reload from disk?' })).toBeNull()
+    expect(editor().content).toBe('mine, unsaved')
+    expect(screen.getByRole('status').textContent).toBe('Unsaved changes')
+    // Nothing was read into the page, and the file still holds what the outside
+    // tool wrote.
+    expect(await (await file.getFile()).text()).toBe('written outside\n')
+  })
+
+  it('confirming shows the file\u2019s text and never writes the discarded edits', async () => {
+    const write = vi.spyOn(FileSystemVaultStorage.prototype, 'write')
+    try {
+      render(<App />)
+      const tree = await openFixture()
+      fireEvent.click(await screen.findByRole('button', { name: 'Welcome' }))
+      await waitFor(() => expect(editor().content).toContain('This is Folio'))
+      editor().emitChange('mine, unsaved')
+      await screen.findByRole('status')
+
+      const file = pagesDir(tree).children.get('Welcome.md') as FakeFileHandle
+      await act(async () => {
+        await file.writeContent('written outside\n')
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Reload Welcome.md from disk' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Reload from disk?' })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Reload' }))
+
+      // The file's text is the page's, and the page reads clean.
+      await waitFor(() => expect(editor().content).toBe('written outside\n\n'))
+      await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+      // The discarded edits never reached the folder: the pending debounced
+      // write was cancelled, so the file still holds the outside text.
+      expect(await (await file.getFile()).text()).toBe('written outside\n')
+      expect(vaultWrites(write)).toEqual([])
+    } finally {
+      write.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('reports a failed read and keeps the page\u2019s text', async () => {
+    render(<App />)
+    await openFixture()
+    fireEvent.click(await screen.findByRole('button', { name: 'Welcome' }))
+    await waitFor(() => expect(editor().content).toContain('This is Folio'))
+    const shown = editor().content
+
+    // The file cannot be read: removed, or the folder's permission revoked.
+    const read = FileSystemVaultStorage.prototype.read
+    const spy = vi
+      .spyOn(FileSystemVaultStorage.prototype, 'read')
+      .mockImplementation(async function (this: FileSystemVaultStorage, path: string) {
+        if (path === 'pages/Welcome.md') throw new DOMException('gone', 'NotFoundError')
+        return read.call(this, path)
+      })
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Reload Welcome.md from disk' }))
+      const status = await screen.findByRole('status')
+      expect(status.textContent).toBe('Reload failed')
+      // The page and its draft are as they were.
+      expect(editor().content).toBe(shown)
+
+      // An edit is the next news, so the report clears with it.
+      editor().emitChange('typing after the failure')
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Unsaved changes'))
+    } finally {
+      spy.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 })
 
@@ -2516,11 +2684,13 @@ describe('revealing the open page in the Files listing (reveal-open-page-in-file
     const row = filesSection().getByRole('button', { name: 'Welcome' })
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
     expect(document.activeElement).toBe(row)
-    // View-only: the page stays open, and only the page name is a control —
-    // the directory crumb beside it stays inert text.
+    // View-only: the page stays open, and the path group's controls are the
+    // page's name and the reload press beside it (reload-the-open-page-from-
+    // disk) - never the directory crumb, which stays inert text.
     const crumb = screen.getByTitle('pages/Welcome.md')
-    expect(crumb.querySelectorAll('button')).toHaveLength(1)
+    expect(crumb.querySelectorAll('button')).toHaveLength(2)
     expect(revealButton('Welcome.md')).toBeTruthy()
+    expect(crumb.querySelector(`.${statusBarStyles.crumbDirs}`)?.querySelector('button')).toBeNull()
     vi.unstubAllGlobals()
   })
 

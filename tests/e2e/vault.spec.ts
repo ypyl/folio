@@ -139,8 +139,45 @@ test('a change made outside the app appears when the window regains focus', asyn
   expect(await readVaultFile(page, 'pages/Topic.md', FOLDER)).toBe('Rewritten outside the app.')
 })
 
-test("a page's Links list holds every referencing form", async ({ page }) => {
+test('the open page reloads from the folder on request', async ({ page }) => {
   await installVaultPicker(page, FOLDER)
+  await page.goto('/')
+  await seedVault(
+    page,
+    {
+      'pages/Topic.md': 'Everything about the topic.',
+      'pages/Notes.md': 'A note about #Topic.',
+      [todayJournalPath()]: 'Started the day.',
+    },
+    FOLDER,
+  )
+  await openVault(page)
+  await page.getByRole('button', { name: 'Topic', exact: true }).click()
+  await expect(editor(page)).toContainText('Everything about the topic.')
+
+  // The file is rewritten outside the app while the tab stays focused and
+  // visible: no scan runs, so the pane and the index both still hold the old
+  // text (the vault spec's "an open tab does not scan on its own").
+  await writeVaultFile(page, 'pages/Topic.md', 'Rewritten outside the app.', FOLDER)
+  await expect(editor(page)).not.toContainText('Rewritten outside the app.')
+
+  // The status bar's control reads that one file. No focus change, no scan.
+  await page.getByRole('button', { name: 'Reload Topic.md from disk' }).click()
+  await expect(editor(page)).toContainText('Rewritten outside the app.')
+  // The page reads clean: the file's text is the page's own now.
+  await expect(page.getByRole('status')).toHaveCount(0)
+
+  // A reload reads; it never writes. Every file is one the test put there, and
+  // the reloaded file still holds the outside tool's exact bytes.
+  expect(content(await listVaultFiles(page, FOLDER))).toEqual([
+    todayJournalPath(),
+    'pages/Notes.md',
+    'pages/Topic.md',
+  ])
+  expect(await readVaultFile(page, 'pages/Topic.md', FOLDER)).toBe('Rewritten outside the app.')
+})
+
+test("a page's Links list holds every referencing form", async ({ page }) => {  await installVaultPicker(page, FOLDER)
   await page.goto('/')
   await seedVault(
     page,

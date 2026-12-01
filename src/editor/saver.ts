@@ -76,6 +76,15 @@ export function createDebouncedSaver(save: SaveFn, delay: number) {
     return queue
   }
 
+  /** Forget a page's scheduled write (reload-the-open-page-from-disk, design
+   *  D4): the text it carried was replaced by the file's, so writing it would
+   *  put the discarded edits back over the file. The page's retry budget goes
+   *  with it, and a later edit re-arms both through `schedule`. */
+  function cancel(path: string): void {
+    pending.delete(path)
+    failures.delete(path)
+  }
+
   /** Stop the timer and write what is pending. Disposing must not drop the last
    *  edits: a folder switch or an unmount would otherwise lose the text typed
    *  inside the debounce window. The writes run in the flush queue here, and the
@@ -93,5 +102,5 @@ export function createDebouncedSaver(save: SaveFn, delay: number) {
     return pending.size
   }
 
-  return { schedule, flush, dispose, pending: pendingCount }
+  return { schedule, flush, dispose, cancel, pending: pendingCount }
 }

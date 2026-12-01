@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.106.0 (2026-12-01)
+
+- the open page reloads from disk on request
+
 ## v0.105.0 (2026-11-29)
 
 - an agent can ask what the user has open
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.87.9 (2026-11-11)
 
 - normalize a terminal whitespace line to the page's one empty line
-
-## v0.87.7 (2026-11-11)
-
-- never let two flushes write the same page at once

@@ -200,6 +200,8 @@ export function StatusBar({
   restoring = false,
   conflicted = false,
   onTakeDisk,
+  onReload,
+  reloadFailed = false,
   vaultName,
   noteCount,
   onRevealPage,
@@ -224,6 +226,14 @@ export function StatusBar({
   /** Take the file's text: the conflict label's action. Absent, or present
    *  without the conflict, keeps the status text plain. */
   onTakeDisk?: () => void
+  /** Read the open page's file again (reload-the-open-page-from-disk). App
+   *  supplies it only while the open item is a page or journal day the folder
+   *  holds, so its absence is what keeps the control off the bar. */
+  onReload?: () => void
+  /** The latest reload could not read the file (design D6). Also clears the
+   *  conflict label's claim on the slot: a reload that failed is the newer,
+   *  more actionable fact. */
+  reloadFailed?: boolean
   vaultName?: string
   /** How many notes the active folder holds (the index's page count, or the
    *  folder's own count by the same rule while the index builds). */
@@ -254,7 +264,14 @@ export function StatusBar({
   // new page. The elsewhere-edit signal reads here too
   // (warn-a-dirty-page-changed-elsewhere), because this label is the one copy
   // of that fact the shell owns.
-  const statusText = saveStateLabel({ saveState, newPage, indexing, restoring, conflicted })
+  const statusText = saveStateLabel({
+    saveState,
+    newPage,
+    indexing,
+    restoring,
+    conflicted,
+    reloadFailed,
+  })
   // The control exists only while the label is the conflict's: a failed save or
   // a folder phase may own the slot, and a press that promises the disk text
   // must not sit on a label that says something else.
@@ -310,6 +327,21 @@ export function StatusBar({
           ) : (
             <span className={styles.crumbLast}>{segments[segments.length - 1]}</span>
           ))}
+        {/* The reload control (reload-the-open-page-from-disk): the path group's
+            own control, at its trailing edge, so the press sits on the file it
+            reads. The glyph is decoration and the accessible name says what the
+            press does, the way the crumb's own control is named. */}
+        {onReload && segments.length > 0 && (
+          <button
+            type="button"
+            className={styles.reload}
+            aria-label={`Reload ${segments[segments.length - 1]} from disk`}
+            title={`Reload ${segments[segments.length - 1]} from disk`}
+            onClick={onReload}
+          >
+            <span aria-hidden="true">⟳</span>
+          </button>
+        )}
       </div>
       <div className={styles.center}>
         {statusText !== null ? (

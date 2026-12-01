@@ -309,6 +309,22 @@ and radius and the warm interactive fill on hover, with the action at 13px
 time at 11px `--stone`. It is a record to read, not a ledger to act on: a row
 opens its page and offers no revert.
 
+### The status bar's reload control
+
+The path group ends with one small control: a 20px square holding a `⟳` glyph in
+`--stone`, the bar's metadata ink, on no fill and no border. It takes `--brand`
+on hover and focus, like the crumb's own control, so the bar keeps one
+interactive color and one focus ring. The glyph is decoration; the accessible
+name is **Reload \<file name\> from disk**, which says what the press reads, the
+way the crumb's control says what it reveals. It carries the same title, because
+a glyph this small needs its meaning on hover. It never shrinks: a long path
+ellipsizes its file name instead of hiding the press.
+
+The control renders only while the open item is a page or journal day the folder
+holds a file for. A page with no file yet, a board, an asset, the search results
+view, and the no-folder state carry no control, so its presence is itself the
+answer to "can this be reloaded?"
+
 ### Touch targets, type, and safe areas
 
 The compact shell is the app's touch-sized surface, so this rule is about the

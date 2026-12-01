@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import {
+  applyPageText,
   buildIndex,
   emptyIndex,
   upsertBoard,
@@ -51,6 +52,10 @@ export function useIndex(
   reminders: ReminderRule[]
   savePage: (path: string, content: string) => Promise<boolean>
   saveBoard: (path: string, scene: string) => Promise<boolean>
+  /** Fold a page's text, already re-read from the folder, into the index
+   *  (reload-the-open-page-from-disk). Writes nothing; reports false when the
+   *  index could not take it. */
+  reloadPage: (path: string, content: string) => Promise<boolean>
   saveReminders: (rules: ReminderRule[]) => Promise<boolean>
   togglePin: (path: string) => Promise<boolean>
 } {
@@ -189,6 +194,19 @@ export function useIndex(
     revision,
     setBuilt,
   )
+  // The read side of a save (reload-the-open-page-from-disk, design D2): the
+  // caller re-reads the one file and this publishes it, with the same guards a
+  // write has, so a folder switch or a refresh that lands mid-read wins.
+  const reloadPage = useWriteThrough(
+    applyPageText,
+    'graph',
+    storage,
+    latest,
+    activeStorage,
+    generation,
+    revision,
+    setBuilt,
+  )
   const saveReminders = useWriteThrough(
     upsertReminders,
     'reminders',
@@ -210,7 +228,7 @@ export function useIndex(
     setBuilt,
   )
 
-  return { graph, pins, reminders, savePage, saveBoard, saveReminders, togglePin }
+  return { graph, pins, reminders, savePage, saveBoard, saveReminders, reloadPage, togglePin }
 }
 
 /** Which part of the index a write owns; the rest is carried from the base it

@@ -161,4 +161,59 @@ describe('createDebouncedSaver (design C1/C2)', () => {
     ])
     saver.dispose()
   })
+
+  // The reload (reload-the-open-page-from-disk, design D4): a page's pending
+  // write carries text the file no longer should hold, so it is dropped instead
+  // of landing over the file.
+  it('cancel drops a scheduled write for one page and leaves the others', async () => {
+    vi.useFakeTimers()
+    const saved: Array<[string, string]> = []
+    const saver = createDebouncedSaver(async (p, c) => {
+      saved.push([p, c])
+      return true
+    }, 1000)
+
+    saver.schedule('a.md', 'discarded')
+    saver.schedule('b.md', 'kept')
+    expect(saver.pending()).toBe(2)
+    saver.cancel('a.md')
+    expect(saver.pending()).toBe(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(saved).toEqual([['b.md', 'kept']])
+    saver.dispose()
+  })
+
+  it('a new edit after a cancel is written again', async () => {
+    vi.useFakeTimers()
+    const saved: Array<[string, string]> = []
+    const saver = createDebouncedSaver(async (p, c) => {
+      saved.push([p, c])
+      return true
+    }, 1000)
+
+    saver.schedule('a.md', 'discarded')
+    saver.cancel('a.md')
+    saver.schedule('a.md', 'typed after the reload')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(saved).toEqual([['a.md', 'typed after the reload']])
+    saver.dispose()
+  })
+
+  it('cancel clears a failed page\u2019s retry budget', async () => {
+    vi.useFakeTimers()
+    let attempts = 0
+    const saver = createDebouncedSaver(async () => {
+      attempts += 1
+      return false
+    }, 1000)
+
+    saver.schedule('a.md', 'x')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(attempts).toBe(1)
+    saver.cancel('a.md')
+    // Nothing is pending, so no retry timer carries the failed text.
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(attempts).toBe(1)
+    saver.dispose()
+  })
 })

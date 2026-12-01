@@ -236,21 +236,60 @@ export async function upsertPage(
   const normalized = withTrailingBlankLine(content)
   await storage.write(path, normalized)
   const lastModified = await storage.stat(path)
-  const page: IndexPage = {
+  return {
+    graph: patchPage(current.graph, path, pageRecord(path, normalized, lastModified)),
+    snapshot: withSnapshot(current.snapshot, path, lastModified),
+    pins: current.pins,
+    reminders: current.reminders,
+  }
+}
+
+/** A page's resident record at an mtime. Shared by a save and an on-demand
+ *  reload, so the two can never parse the same text differently. */
+function pageRecord(path: string, content: string, lastModified: number): IndexPage {
+  return {
     path,
     title: stem(path),
     kind: kindOf(path),
-    content: normalized,
-    links: parseLinks(normalized),
-    assets: parseAssetPaths(normalized),
-    boards: parseBoardRefs(normalized),
+    content,
+    links: parseLinks(content),
+    assets: parseAssetPaths(content),
+    boards: parseBoardRefs(content),
     lastModified,
   }
-  const snapshot = new Map(current.snapshot)
-  snapshot.set(path, lastModified)
+}
+
+/** One path's mtime in a copy of the snapshot, so the next diff-scan skips the
+ *  file this pass already saw. */
+function withSnapshot(
+  snapshot: Map<string, number>,
+  path: string,
+  lastModified: number,
+): Map<string, number> {
+  const next = new Map(snapshot)
+  next.set(path, lastModified)
+  return next
+}
+
+/** The read side of a save: fold a page's text, already read from the folder by
+ *  the caller, into the index without writing anything (the open page's reload
+ *  from disk). The mtime is re-read so the snapshot heals and the next
+ *  diff-scan skips the file; the folder is neither listed nor otherwise read,
+ *  so the only pages that change are the one reloaded and the reverse indexes
+ *  its references move. */
+export async function applyPageText(
+  storage: VaultStorage,
+  current: VaultIndex,
+  path: string,
+  content: string,
+): Promise<VaultIndex> {
+  // Same normalization as a save (add-trailing-empty-line), so a reloaded file
+  // and a written one agree.
+  const normalized = withTrailingBlankLine(content)
+  const lastModified = await storage.stat(path)
   return {
-    graph: patchPage(current.graph, path, page),
-    snapshot,
+    graph: patchPage(current.graph, path, pageRecord(path, normalized, lastModified)),
+    snapshot: withSnapshot(current.snapshot, path, lastModified),
     pins: current.pins,
     reminders: current.reminders,
   }
