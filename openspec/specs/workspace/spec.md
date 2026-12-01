@@ -1191,8 +1191,9 @@ running version beside them. A group SHALL be empty when it has no source, and
 the bar SHALL sit outside the panes' scroll regions, so its content never
 scrolls. The bar's display-only content SHALL perform no action; its controls
 SHALL be the running version's disclosure, the open page's name where it has a
-Files row, and, while the gate is on, the session activity's disclosure. The bar
-SHALL NOT hold a Back, Forward, or Today control: those live on the Journal
+Files row, the reload control in the path group where the open item has a file
+to read again, and, while the gate is on, the session activity's disclosure. The
+bar SHALL NOT hold a Back, Forward, or Today control: those live on the Journal
 section's summary row. At or below the compact breakpoint the bar SHALL NOT
 render; the compact navigation bar takes its place.
 
@@ -1255,6 +1256,14 @@ render; the compact navigation bar takes its place.
 - **GIVEN** a viewport wider than the compact breakpoint and a page open
 - **WHEN** the shell renders
 - **THEN** the open page's name is a control that reveals its row in Files
+
+#### Scenario: The reload control is the path group's
+
+- **GIVEN** a viewport wider than the compact breakpoint and a page open whose
+  file exists
+- **WHEN** the shell renders
+- **THEN** the path group carries the reload control beside the page's name, and
+  the status and folder groups keep their own content
 
 #### Scenario: The activity disclosure appears only while the gate is on
 
