@@ -1,6 +1,6 @@
 ---
 name: folio-vault
-description: Read and write a Folio vault folder — the local Markdown folder Folio opens (pages/, journals/, assets/, boards/, .folio/) — directly on disk, following Folio's own rules for page names, references, journal days, tasks, reminders, pins, boards, assets, and file shape. Use whenever someone asks to add, change, find, tidy, or check notes in a Folio vault, or mentions Folio, a folder with pages/ and journals/, daily notes, backlinks, reminder rules, pins, whiteboards, or presenting a page as slides — even if they never say "vault". Also use before hand-writing any .md file into such a folder, so it reads back the way Folio expects.
+description: Read and write a Folio vault folder — the local Markdown folder Folio opens (pages/, journals/, assets/, boards/, .folio/) — directly on disk, following Folio's own rules for page names, references, journal days, tasks, reminders, pins, boards, assets, and file shape. Use whenever someone asks to add, change, find, tidy, or check notes in a Folio vault, asks what to call a new note, or mentions Folio, a folder with pages/ and journals/, daily notes, backlinks, reminder rules, pins, whiteboards, or presenting a page as slides — even if they never say "vault". Also use before hand-writing any .md file into such a folder, so it reads back the way Folio expects.
 ---
 
 # A Folio vault is just a folder
@@ -15,7 +15,9 @@ right and anything you write opens correctly in Folio and in any Markdown editor
 Read `references/format.md` when you write more than a paragraph, when a rule
 here is not explicit enough, or when the user reports that something "does not
 show up". It has the exact grammars (references, task markers, asset links,
-reminders, pins, boards) and the reasons behind them.
+reminders, pins, boards) and the reasons behind them. When you create a page,
+read "Name a new page after its subject" below first — the filename is the
+page's identity, so a vague name is the one mistake that is expensive to undo.
 
 ## The 20-second model
 
@@ -48,8 +50,9 @@ Change a reference and the backlink moves by itself.
 3. **A page's name is its filename stem**, case-insensitive on lookup, never
    decoded or slugified. `pages/Reading Log.md` is the page `Reading Log`. The
    first line's heading is prose, not the name — never rename a page by editing
-   its heading, and never create a second file that differs only by case or
-   folder: the extra one is shadowed, not merged.
+   its heading. Look a name up before you write it: on Windows a case-only
+   variant resolves to the existing file and overwrites it, and on Linux the two
+   files shadow each other (the first path wins). Nothing is ever merged.
 4. **A page file ends with exactly one empty line, LF endings, UTF-8, no BOM.**
    The app writes every page this way, so a file without it is rewritten
    (harmlessly) on the next save, and one written this way is byte-identical to
@@ -90,6 +93,50 @@ the file is empty.
 
 **Append** rather than rewrite: keep the existing body byte-for-byte, add one
 blank line, then the new text, then the terminal empty line.
+
+### Name a new page after its subject
+
+The filename is the page's identity and its only label in the sidebar, and the
+app never merges two names — it shows the first and shadows the second. So the
+name has to carry enough of the subject that nobody else could plausibly have
+meant something different by it.
+
+- **Say the subject, not the medium.** `Pricing questions`, `Ana call notes`,
+  `Q3 launch checklist` beats `Questions`, `Notes`, `Checklist`. A bare generic
+  word is the name most likely to already exist while meaning something else,
+  and that is the collision that costs the user a page.
+- **A standing generic page belongs to the user.** A `questions` or `notes`
+  page can be a real, useful page — but it exists once, as the user's home for
+  that kind of capture. If it is already there, it is their catch-all, not a
+  slot for your topic; append when the content really is untopical capture, and
+  otherwise qualify the name with what the page is about.
+- **Never invent `Notes 2`.** If the name you want exists, read it first: either
+  the new text belongs there, or the name needs a qualifier (`Call notes`
+  alongside `Meeting notes`) — not a numeric suffix, and not a case variant,
+  which on Windows overwrites the page you meant to sit beside.
+- **Match the vault's style.** Look at three existing page names before writing
+  and follow their shape: `Reading Log` and `Q3 launch checklist` read very
+  differently next to `kebab-case-titles` and `2026-09-06 standup`. The style is
+  the user's, not yours.
+- **Say the name out loud.** When the user did not give one, propose it before
+  writing ("I'll put this in `pages/Q3 launch checklist.md`"). A name the user
+  did not expect is a worse surprise than a short question.
+- **Keep a given name verbatim.** Change only characters a filename cannot hold,
+  and report the change; do not "improve" it into a slug.
+
+Examples of a request turning into a name:
+
+| The ask | The name |
+| --- | --- |
+| "write down my questions about pricing" | `Pricing questions` |
+| "notes from the call with Ana" | `Ana call notes` |
+| "a page to track the launch" | `Q3 launch checklist` |
+| "jot this down" with no topic | the user's existing `Inbox`, appended to |
+
+The shape to reach for is `<subject> <kind>` — `Pricing questions`, `Ana call
+notes`, `Launch checklist`, `Draft Q3 report`. A date prefix is only for things
+that are about that day (`2026-09-06 standup`); the journal day already holds
+the day's own capture, so it is not a place to park a topic.
 
 ### Add a journal day or journal line
 
