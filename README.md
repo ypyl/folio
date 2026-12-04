@@ -256,6 +256,7 @@ npm run dev
 - [DESIGN.md](DESIGN.md) — the design language
 - [AGENTS.md](AGENTS.md) — how the project is built and kept small
 - [NOTES.md](NOTES.md) — the open backlog, the decisions made against, and accepted costs
+- [.pi/skills/folio-vault](.pi/skills/folio-vault/SKILL.md) — a skill that teaches a coding agent to work a vault folder with file tools: the layout, the reference forms, the file shape, and a read-only checker it can run before reporting back
 
 ## Agents
 
