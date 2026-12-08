@@ -283,9 +283,8 @@ its own bar, that bar is what scrolls the region and the app adds nothing.
 
 ### The status bar's recent changes
 
-The status bar owns two disclosures, and both open the same floating surface: the
-version badge's recent changes, and, while the agent gate is on, the session's
-agent activity.
+The status bar owns one disclosure: the version badge's recent changes, which
+opens the floating surface described below.
 
 The floating surface is a paper slip, not a dialog: ivory fill, no closed border,
 8px radius, and the whisper shadow that rule 4 reserves for surfaces which float.
@@ -301,13 +300,6 @@ landed at 12px `--stone` on the same row; its changes sit beneath at 13px
 `--dark-warm` on a native marker in `--brand`, indented from the heading. The
 version is what the eye lands on, and the date supports it. There are no badges,
 links, or controls: the panel answers what changed and in which build.
-
-The agent activity panel is the same slip with rows instead of groups: each row
-is a control that opens the page it names, so it carries the menu row's padding
-and radius and the warm interactive fill on hover, with the action at 13px
-`--near-black`, the path beneath it at 12px `--dark-warm`, and the counts and the
-time at 11px `--stone`. It is a record to read, not a ledger to act on: a row
-opens its page and offers no revert.
 
 ### The status bar's reload control
 

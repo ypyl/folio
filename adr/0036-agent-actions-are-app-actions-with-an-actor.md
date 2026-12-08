@@ -1,10 +1,6 @@
 # ADR-0036: An agent's action is an app action with an actor and a record
 
-- Status: Accepted (2026-11-21: the record and the tool surface both shipped,
-  and the surface's registration was checked against a real model-context
-  interface, not only a fake; 2026-11-29: released by `release-agent-tools` —
-  the flag and the experimental switch retired, so the surface registers while
-  the app runs and the record remains the acceptance mechanism)
+- Status: Superseded by [ADR-0038](0038-agents-work-the-markdown-through-a-skill.md)
 - Date: 2026-11-14
 
 ## Context
