@@ -129,3 +129,45 @@ test('a reload starts an empty trail, and stepping writes nothing', async ({ pag
   // Nothing was written anywhere by the walk.
   expect((await listVaultFiles(page)).filter((path) => !path.startsWith('.folio/'))).toEqual(before)
 })
+
+test('a step returns to the place you left in the page', async ({ page }) => {
+  // A page long enough that the pane really scrolls: the place is only
+  // observable when there is somewhere to be.
+  const long = Array.from({ length: 200 }, (_, i) => `Paragraph ${i}.`).join('\n\n')
+  await installVaultPicker(page)
+  await page.goto('/')
+  await seedVault(page, { ...FILES, 'pages/Long.md': long })
+  await openVault(page)
+  await expect(editor(page)).toContainText('Today.')
+
+  const pane = page.locator('main')
+  const offset = () => pane.evaluate((el) => Math.round(el.scrollTop))
+
+  await openPage(page, 'Long')
+  await expect(editor(page)).toContainText('Paragraph 0.')
+  // The editor draws only the lines in view, so a paragraph well below the top
+  // is a second, in-page witness of the scroll position.
+  await expect(editor(page)).not.toContainText('Paragraph 40.')
+  // Scroll partway down, the way a reader would.
+  await pane.evaluate((el) => {
+    el.scrollTop = 2000
+  })
+  await expect.poll(offset).toBe(2000)
+  await expect(editor(page)).toContainText('Paragraph 40.')
+
+  // A fresh open is a new visit: it starts at the top.
+  await openPage(page, 'Alpha')
+  await expect(editor(page)).toContainText('Alpha body.')
+  expect(await offset()).toBe(0)
+
+  // Back returns the page and the place it was left at, not just the page.
+  await back(page).click()
+  await expect(editor(page)).not.toContainText('Alpha body.')
+  await expect.poll(offset).toBe(2000)
+  await expect(editor(page)).toContainText('Paragraph 40.')
+
+  // Forward returns to the page it left, which was never scrolled: the top.
+  await forward(page).click()
+  await expect(editor(page)).toContainText('Alpha body.')
+  expect(await offset()).toBe(0)
+})

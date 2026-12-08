@@ -44,7 +44,7 @@ uses the File System Access API. Every push to `master` builds with
 - Whiteboards: `.excalidraw` boards under `boards/`, referenced with `#!` tokens and edited in the pane
 - Assets: drag, drop, or paste files into a page; browse them in the sidebar and open them from a page
 - Full-text search over pages and journals, and by name over assets and boards, with operators that lead with the kind or field you name (see [Searching](#searching))
-- Favorites, back/forward history, and a status bar: the open page's name in the bar reveals its row in Files, creating the page first when it has no file yet, and a journal day's name shows and focuses that day in the calendar; the version at the bar's trailing edge opens a list of what the running build changed (see [Changelog](#changelog))
+- Favorites, back/forward history, and a status bar: Back and Forward return to a page at the place you left it in it, the open page's name in the bar reveals its row in Files, creating the page first when it has no file yet, and a journal day's name shows and focuses that day in the calendar; the version at the bar's trailing edge opens a list of what the running build changed (see [Changelog](#changelog))
 - An elsewhere-edit warning: when another tab or tool changes the page you are editing, the status bar reads "Edited elsewhere" instead of "Unsaved changes", and activating the label takes the file's text back; keep typing and your own save wins, clearing the warning
 - Diagrams: a fenced `mermaid` block draws in the page and on a slide, with its source back at the caret; the engine loads only when a diagram is shown (see [Diagrams](#diagrams))
 - Presentations: turn a page into a keyboard-driven slide deck from its row menu, with `---` separating slides

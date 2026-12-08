@@ -134,6 +134,8 @@ function DemoNotice() {
 export function EditorPane({
   page,
   initialContent,
+  initialScroll,
+  onPlace,
   onChange,
   emptyHint = 'notes',
   tourHint = false,
@@ -155,6 +157,15 @@ export function EditorPane({
 }: {
   page: Page | null
   initialContent: string
+  /** The offset to open this page at, when a step along the session trail
+   *  landed on it (restore-the-place-you-left): where it was left. Absent, the
+   *  page opens at the top like any other. Read at mount and never again, so a
+   *  later change cannot yank a reader who has scrolled. */
+  initialScroll?: number
+  /** Where this page is left at, reported as it scrolls, so App can reopen it
+   *  there after Back or Forward. Called once per scroll event with a number
+   *  and nothing else: it is not a render path. */
+  onPlace?: (path: string, top: number) => void
   onChange: (markdown: string) => void
   /** The blocks to frame on open (frame-every-matching-block), with a nonce so
    *  the same blocks can be located again. Null, or an empty list, clears the
@@ -263,8 +274,31 @@ export function EditorPane({
   // Reset scroll only when the open page actually changes (`path` is the
   // navigation identity, ADR-0013 — the page object reference changes on
   // every index rebuild, which would yank the pane to the top after a save).
+  // This is the fresh-open rule. A step along the session trail is handed an
+  // offset instead, applied by the mount effect once the content is in
+  // (restore-the-place-you-left, D5): setting it here would clamp to 0 against
+  // an editor that does not exist yet.
   useEffect(() => {
     if (paneRef.current) paneRef.current.scrollTop = 0
+  }, [page?.path])
+
+  // Same live-prop reason as the completion sources: a step's callback is not
+  // this pane's identity, and the listener is added once per pane.
+  const onPlaceRef = useRef(onPlace)
+  useEffect(() => {
+    onPlaceRef.current = onPlace
+  })
+
+  // Where this page is left at (restore-the-place-you-left, D2). The pane owns
+  // the scroll container, so the pane reports: one number per scroll event,
+  // through a ref, so nothing renders and nothing is allocated.
+  useEffect(() => {
+    const pane = paneRef.current
+    const path = page?.path
+    if (!pane || path === undefined) return
+    const report = () => onPlaceRef.current?.(path, pane.scrollTop)
+    pane.addEventListener('scroll', report, { passive: true })
+    return () => pane.removeEventListener('scroll', report)
   }, [page?.path])
 
   // A search match is marked after the content settles (mark-search-matches-on-
@@ -380,6 +414,27 @@ export function EditorPane({
       boards: (query) => suggestBoardsRef.current?.(query) ?? [],
       files: (query, onlyImages) => suggestFilesRef.current?.(query, onlyImages) ?? [],
     })
+    // Open at the place a step landed on, not at the top: the content is in, so
+    // the document has a height to scroll through (restore-the-place-you-left,
+    // D4). No offset means a fresh open, which the path effect already put at
+    // the top.
+    const restorePlace = () => {
+      const top = initialScroll ?? 0
+      const pane = paneRef.current
+      if (top <= 0 || !pane) return
+      pane.scrollTop = top
+      // CodeMirror measures lazily, so the first set can clamp against a
+      // document that has not drawn its full height yet. One retry on the next
+      // frame fixes that — and a page that shrank since it was left simply
+      // lands at its end. One retry, never a loop: the second frame writes
+      // nothing.
+      if (pane.scrollTop === top) return
+      requestAnimationFrame(() => {
+        const again = paneRef.current
+        if (again) again.scrollTop = top
+      })
+    }
+
     void adapter
       .mount(el)
       .then(() => {
@@ -388,6 +443,7 @@ export function EditorPane({
           readyRef.current = true
           adapter.highlightBlocks(highlightRef.current?.blocks ?? [])
           updateImages()
+          restorePlace()
           onReady?.()
         })
       })

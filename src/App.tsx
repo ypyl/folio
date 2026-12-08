@@ -42,6 +42,7 @@ import {
   type ReferenceKind,
 } from './vault/parse'
 import { EMPTY_TRAIL, appendTrail, canStep, stepTrail, trailPath, type Trail } from './history'
+import { placeOf, prunePlaces, rememberPlace } from './places'
 import { useCompact } from './compact'
 import { useCompactRouting } from './compactRouting'
 import { useToday } from './useToday'
@@ -160,6 +161,15 @@ function App() {
   // activePath, so one effect below records them all without touching each
   // handler.
   const [trail, setTrail] = useState<Trail>(EMPTY_TRAIL)
+  // Where each page was left (restore-the-place-you-left): the half of returning
+  // the trail cannot carry, because an offset moves on every scroll frame and
+  // the trail is state. A ref, so a scroll writes one number and renders nothing
+  // (AGENTS.md: the keystroke budget), pruned against the trail below.
+  const places = useRef(new Map<string, number>())
+  // The place a step landed on, handed to the pane that mounts for it and
+  // cleared once that open has been recorded. Null for every other open, which
+  // is what keeps a fresh navigation at the top (design D4/D5).
+  const [stepPlace, setStepPlace] = useState<{ path: string; top: number } | null>(null)
   // Pane mode (search-results-view): the main slot hosts either a page (the
   // editor) or the transient full-results view. ActivePath is untouched in
   // results mode, so closing it returns to the previously open page.
@@ -430,6 +440,7 @@ function App() {
     const path = trailPath(next)
     if (path === null) return
     stepped.current = true
+    setStepPlace({ path, top: placeOf(places.current, path) ?? 0 })
     setTrail(next)
     handleOpenPath(path)
   }, [trail, handleOpenPath])
@@ -440,9 +451,18 @@ function App() {
     const path = trailPath(next)
     if (path === null) return
     stepped.current = true
+    setStepPlace({ path, top: placeOf(places.current, path) ?? 0 })
     setTrail(next)
     handleOpenPath(path)
   }, [trail, handleOpenPath])
+
+  // The pane reports the offset it is left at as it scrolls (restore-the-place-
+  // you-left, D2). Stable identity, so the pane holds it in a ref and the
+  // sidebar's memoization is untouched, and it writes into the ref alone: a
+  // scroll renders nothing.
+  const handlePlace = useCallback((path: string, top: number) => {
+    rememberPlace(places.current, path, top)
+  }, [])
 
   // Today (move-nav-controls-to-the-sidebar): the current day's journal is just
   // another page to open, so it goes through handleSelect and inherits the
@@ -535,6 +555,12 @@ function App() {
     // here with the open page, the last-known page, and search.
     // oxlint-disable-next-line react/set-state-in-effect
     setTrail(EMPTY_TRAIL)
+    // The places belong to the pages of one folder too, so they go with the
+    // trail they were kept for (restore-the-place-you-left, D3), as does the
+    // place a pending step would have restored.
+    places.current.clear()
+    // oxlint-disable-next-line react/set-state-in-effect
+    setStepPlace(null)
     // The shown compact view belongs to the item and folder it was chosen
     // against, so a folder switch, a folder add, or going home drops it and the
     // landing rule decides again (make-the-app-usable-on-a-phone). Back and
@@ -574,11 +600,23 @@ function App() {
     if (activePath === null) return
     if (stepped.current) {
       stepped.current = false
+      // The pane this step mounted has already read the place (children commit
+      // before the parent's effects), so forgetting it here cannot lose the
+      // restore and keeps it from leaking into a later open of the same path.
+      // oxlint-disable-next-line react/set-state-in-effect
+      setStepPlace(null)
       return
     }
     // oxlint-disable-next-line react/set-state-in-effect
     setTrail((prev) => appendTrail(prev, activePath))
   }, [activePath])
+
+  // A place is only worth keeping while the trail can step back to it, so the
+  // memory follows the trail's own cap instead of a second one of its own
+  // (restore-the-place-you-left, D3). O(cap) per navigation, never per scroll.
+  useEffect(() => {
+    prunePlaces(places.current, trail)
+  }, [trail])
 
   // The page to show: fresh from the active graph, else the last-known
   // content for that path, else nothing. The ref read is the
@@ -923,6 +961,12 @@ function App() {
   // The pane's identity: which page, and which seed. Changing either remounts
   // the editor with the seed it is handed, and nothing else does.
   const paneKey = `${page?.path ?? ''}#${seedVersion}`
+  // The offset this pane opens at (restore-the-place-you-left, D4): the place a
+  // step landed on, and only for the path that step named. Undefined for every
+  // other open, which is what keeps a fresh navigation at the top, and cleared
+  // once the step's open is recorded, so it cannot leak into a later one.
+  const initialScroll =
+    stepPlace !== null && stepPlace.path === page?.path ? stepPlace.top : undefined
   // Read once per pane, not per keystroke (AGENTS.md: the keystroke budget). The
   // pane takes its content at mount and never re-reads it, so this keys on the
   // pane's identity and reads the draft through the store rather than through
@@ -1660,6 +1704,11 @@ function App() {
               ref={editorRef}
               page={page}
               initialContent={initialContent}
+              // Where a step landed (restore-the-place-you-left): the pane opens
+              // there instead of at the top.
+              initialScroll={initialScroll}
+              // Where this page is left at, as it scrolls.
+              onPlace={handlePlace}
               onChange={handleEdit}
               onReady={handleEditorReady}
               // The frame belongs to the page it was located on, so a pane

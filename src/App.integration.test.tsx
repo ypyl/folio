@@ -2328,6 +2328,78 @@ describe('history navigation (add-history-navigation spec)', () => {
   })
 })
 
+// restore-the-place-you-left: the trail says which page a step returns to, and
+// the pane now says where in it the reader was. A fresh open still starts at
+// the top; only a step restores.
+describe('the place you left a page at (restore-the-place-you-left)', () => {
+  const back = () => screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement
+  const forward = () => screen.getByRole('button', { name: 'Forward' }) as HTMLButtonElement
+  const pane = () => screen.getByRole('main') as HTMLElement
+  // jsdom has no layout, so an offset is whatever the pane is given and a
+  // `scroll` event is what a reader moving the page emits.
+  const scrollTo = (top: number) => {
+    const el = pane()
+    el.scrollTop = top
+    fireEvent.scroll(el)
+  }
+
+  it('steps back to where you were in the page, not just to the page', async () => {
+    render(<App />)
+    await openFixture()
+    fireEvent.click(filesSection().getByRole('button', { name: 'Welcome' }))
+    await waitFor(() => expect(editor().setContents[0]).toContain('This is Folio'))
+    scrollTo(400)
+
+    // Opening another page is a fresh navigation: it starts at the top.
+    fireEvent.click(filesSection().getByRole('button', { name: 'Reading' }))
+    await waitFor(() => expect(editor().setContents[0]).toContain('A running list'))
+    expect(pane().scrollTop).toBe(0)
+    scrollTo(120)
+
+    // Back returns the page *and* the place it was left at.
+    fireEvent.click(back())
+    await waitFor(() => expect(editor().setContents[0]).toContain('This is Folio'))
+    await waitFor(() => expect(pane().scrollTop).toBe(400))
+
+    // Forward does the same for what Back left behind.
+    fireEvent.click(forward())
+    await waitFor(() => expect(editor().setContents[0]).toContain('A running list'))
+    await waitFor(() => expect(pane().scrollTop).toBe(120))
+
+    // A step opening a closed page starts at the top: nothing is remembered
+    // for it, and the step's place did not leak into a later open.
+    fireEvent.click(filesSection().getByRole('button', { name: 'Welcome' }))
+    await waitFor(() => expect(editor().setContents[0]).toContain('This is Folio'))
+    expect(pane().scrollTop).toBe(0)
+    vi.unstubAllGlobals()
+  })
+
+  it('forgets the places when the folder changes', async () => {
+    render(<App />)
+    await openFixture()
+    fireEvent.click(filesSection().getByRole('button', { name: 'Welcome' }))
+    await waitFor(() => expect(editor().setContents[0]).toContain('This is Folio'))
+    scrollTo(400)
+
+    const home = buildTree({ pages: { 'b.md': 'b' } })
+    home.name = 'Home'
+    vi.stubGlobal(
+      'showDirectoryPicker',
+      vi.fn(async () => home as unknown as FileSystemDirectoryHandle),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Add folder' }))
+    await screen.findByRole('button', { name: 'b' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Open folder Home' }))
+    await waitFor(() => expect(editor().setContents[0]).toBe('\n'))
+
+    // The places belonged to the previous folder's pages and went with its
+    // trail, so there is nothing to step back to and nothing to restore.
+    expect(back().disabled).toBe(true)
+    expect(pane().scrollTop).toBe(0)
+    vi.unstubAllGlobals()
+  })
+})
+
 // search-assets-by-name: a vault file is findable by name from the one surface
 // that is already the app's "find the thing" gesture, and selecting it opens the
 // file rather than navigating (ADR-0021).

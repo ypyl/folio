@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.107.0 (2026-12-08)
+
+- a step back returns to the place you left in the page
+
 ## v0.106.0 (2026-12-01)
 
 - the open page reloads from disk on request
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.87.10 (2026-11-11)
 
 - walk the folder again when a cached directory handle is stale
-
-## v0.87.9 (2026-11-11)
-
-- normalize a terminal whitespace line to the page's one empty line

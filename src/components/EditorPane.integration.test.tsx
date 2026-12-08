@@ -624,6 +624,89 @@ describe('EditorPane', () => {
     })
   })
 
+  describe('the place a page was left at (restore-the-place-you-left)', () => {
+    const pane = () => screen.getByRole('main') as HTMLElement
+
+    it('opens at the offset it is handed', async () => {
+      render(<EditorPane page={page} initialContent="x" initialScroll={480} onChange={() => {}} />)
+      await act(async () => {})
+      expect(pane().scrollTop).toBe(480)
+    })
+
+    it('opens at the top when it is handed no offset', async () => {
+      render(<EditorPane page={page} initialContent="x" initialScroll={0} onChange={() => {}} />)
+      await act(async () => {})
+      expect(pane().scrollTop).toBe(0)
+    })
+
+    it('reports where the page is left as it scrolls', async () => {
+      const onPlace = vi.fn()
+      render(<EditorPane page={page} initialContent="x" onPlace={onPlace} onChange={() => {}} />)
+      await act(async () => {})
+      pane().scrollTop = 240
+      fireEvent.scroll(pane())
+      expect(onPlace).toHaveBeenCalledWith('notes.md', 240)
+    })
+
+    it('stops reporting once the pane is gone', async () => {
+      const onPlace = vi.fn()
+      const { unmount } = render(
+        <EditorPane page={page} initialContent="x" onPlace={onPlace} onChange={() => {}} />,
+      )
+      await act(async () => {})
+      const el = pane()
+      unmount()
+      fireEvent.scroll(el)
+      expect(onPlace).not.toHaveBeenCalled()
+    })
+
+    it('tries once more when the offset does not land, and never loops', async () => {
+      // A browser clamps a scrollTop past the content's end and jsdom keeps any
+      // value, so the clamp is simulated here: every element is empty, so only 0
+      // sticks. That makes the first set miss, which is the case the retry
+      // exists for.
+      const proto = Element.prototype as unknown as Record<string, unknown>
+      const original = Object.getOwnPropertyDescriptor(proto, 'scrollTop')!
+      const tops = new WeakMap<Element, number>()
+      let writes = 0
+      Object.defineProperty(proto, 'scrollTop', {
+        configurable: true,
+        get(this: Element) {
+          return tops.get(this) ?? 0
+        },
+        set(this: Element, value: number) {
+          writes += 1
+          tops.set(this, Math.max(0, Math.min(value, 0)))
+        },
+      })
+      const frames: FrameRequestCallback[] = []
+      const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+        frames.push(cb)
+        return frames.length
+      })
+      try {
+        render(
+          <EditorPane page={page} initialContent="x" initialScroll={480} onChange={() => {}} />,
+        )
+        await act(async () => {})
+        expect(pane().scrollTop).toBe(0)
+        expect(frames).toHaveLength(1)
+
+        writes = 0
+        act(() => {
+          frames[0](0)
+        })
+        // One retry writes once more and asks for no further frame, so a page
+        // that has no room for the offset cannot spin.
+        expect(writes).toBe(1)
+        expect(frames).toHaveLength(1)
+      } finally {
+        raf.mockRestore()
+        Object.defineProperty(proto, 'scrollTop', original)
+      }
+    })
+  })
+
   describe('empty-page placeholder (journal-home)', () => {
     // The pane gates the hint with data-empty; the copy rides the inheriting
     // --placeholder variable so the CSS ::before on the empty paragraph can
