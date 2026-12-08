@@ -59,7 +59,7 @@
       notes.
 - [x] 4.3 Run the full gate: the unit and integration suite, `tsc -b`, `npx
       oxlint --deny-warnings --format=agent`, and `npm run build`.
-- [ ] 4.4 Bump `version` in `package.json` by a minor (a new user-facing
+- [x] 4.4 Bump `version` in `package.json` by a minor (a new user-facing
       capability) and run `npm run changelog` so the badge's panel lists the new
       `feat:` entry.
 
