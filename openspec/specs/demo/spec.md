@@ -53,7 +53,8 @@ open local folders.
 The demo SHALL be seeded with pages, journal days including today, a board,
 assets, pins, and reminder rules. The Welcome page SHALL be a table of contents
 whose entries open guide pages for references, links and backlinks, Contents,
-journal, reminders, boards, assets, search, editing and tasks, and presentation.
+journal, reminders, boards, assets, search, editing and tasks, presentation, and
+diagrams.
 
 #### Scenario: The demo's Files listing covers every kind
 
@@ -71,7 +72,8 @@ journal, reminders, boards, assets, search, editing and tasks, and presentation.
 - **WHEN** the user opens any guide page
 - **THEN** the page explains the feature and the demo's own content demonstrates
   it, including a reference badge, a Contents tree, a journal day, a reminder
-  rule, a board reference, or a vault asset where that feature applies
+  rule, a board reference, a vault asset, or a drawn diagram where that feature
+  applies
 
 #### Scenario: The demo's references resolve
 
