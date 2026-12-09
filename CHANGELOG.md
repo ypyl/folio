@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.108.2 (2026-12-09)
+
+- the board editor and diagrams load in the shipped build
+
 ## v0.108.0 (2026-12-08)
 
 - the agent tool surface is gone
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.88.0 (2026-11-11)
 
 - make the app usable on a phone
-
-## v0.87.12 (2026-11-11)
-
-- record the import's source files a batch at a time

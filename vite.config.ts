@@ -178,21 +178,29 @@ export default defineConfig({
               // takes them out of the board chunk, so opening one diagram does
               // not fetch the board editor; a shared library stays in `vendor`.
               name: 'mermaid',
+              // Below `vendor` and above `excalidraw`: below `vendor` so the
+              // libraries the app itself uses stay in the entry's chunk and the
+              // entry never imports this one, above `excalidraw` so the board's
+              // capture cannot claim a module the two engines share.
               priority: 9,
-              includeDependenciesRecursively: false,
+              // Everything the engine reaches rides with it, so a fence costs
+              // one fetch, and mermaid's own module cycle (its diagram types and
+              // its core import each other) stays inside one chunk instead of
+              // becoming an inter-chunk cycle.
+              includeDependenciesRecursively: true,
               test: (id: string) =>
                 /node_modules[\\/](?:mermaid|@mermaid-js|dagre-d3-es|cytoscape|cytoscape-cose-bilkent|cytoscape-fcose|katex|khroma|@upsetjs|d3|d3-[a-z-]+|@iconify|marked|fastdom)[\\/]/.test(
                   id,
                 ),
             },
             {
+              // The board editor, as one chunk: only the board fetches it, its
+              // own modules import each other, and splitting that across chunks
+              // made two chunks import each other. Everything only the board
+              // reaches rides along; anything the engine also needs was claimed
+              // by the group above.
               name: 'excalidraw',
-              test: (id: string) =>
-                id.includes('node_modules/@excalidraw/') ||
-                id.includes('node_modules/@mermaid-js/') ||
-                id.includes('node_modules/mermaid/') ||
-                id.includes('node_modules/cytoscape') ||
-                id.includes('node_modules/katex'),
+              test: (id: string) => /node_modules[\\/]@excalidraw[\\/]/.test(id),
               includeDependenciesRecursively: true,
             },
           ],

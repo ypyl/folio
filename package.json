@@ -1,13 +1,13 @@
 {
   "name": "folio",
   "private": true,
-  "version": "0.108.1",
+  "version": "0.108.2",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "dev:test": "vite --port 0",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/check-chunks.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "fmt": "oxfmt src",
