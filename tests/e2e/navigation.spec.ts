@@ -113,10 +113,14 @@ test("a journal day's name locates the day in the calendar", async ({ page }) =>
   // (name-the-crumb-with-what-it-shows), and the long date the calendar's own
   // cells carry, in the browser's pinned zone.
   const dayFile = todayJournalPath().split('/')[1]
+  // The browser is pinned to UTC (playwright.config.ts), so the label has to be
+  // computed in UTC too: the machine's own zone can be a day ahead of it between
+  // 23:00 and 00:00 UTC, and the day would name the wrong cell.
   const dayLabel = new Intl.DateTimeFormat('en-US', {
     month: 'long',
     day: 'numeric',
     year: 'numeric',
+    timeZone: 'UTC',
   }).format(new Date())
   const dayCell = page.getByRole('button', { name: dayLabel, exact: true })
   await expect(dayCell).toBeVisible()
