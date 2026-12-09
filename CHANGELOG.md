@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.109.0 (2026-12-09)
+
+- the demo's guide has a diagrams chapter
+
 ## v0.108.2 (2026-12-09)
 
 - the board editor and diagrams load in the shipped build
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.88.2 (2026-11-11)
 
 - show the page when its own row is selected
-
-## v0.88.0 (2026-11-11)
-
-- make the app usable on a phone

@@ -28,12 +28,13 @@ test('the guided demo opens without a folder picker and demonstrates every featu
   await expect(editor).toContainText('## Table of contents')
   await expect(page.getByRole('button', { name: 'Open the demo vault' })).toBeVisible()
   await expect(page.getByText('Demo vault')).toBeVisible()
+  // Seeded files are the shape the app writes, terminal blank line included:
+  // a page whose ending the editor would normalize opens already unsaved.
+  await expect(page.locator('footer')).not.toContainText('Unsaved changes')
 
   // The session-only rule is a visible notice that stays while the page
   // scrolls, not a paragraph a reader can scroll past.
-  const notice = page.getByText(
-    'Changes last for this session and are never saved to your disk.',
-  )
+  const notice = page.getByText('Changes last for this session and are never saved to your disk.')
   await expect(notice).toBeVisible()
   const pane = page.locator('[data-tour="editor"]')
   await pane.evaluate((el) => {
@@ -92,6 +93,16 @@ test('the guided demo opens without a folder picker and demonstrates every featu
   await deck.getByRole('button', { name: 'Close presentation' }).click()
   await expect(deck).toHaveCount(0)
   await expect(editor).toContainText('Any page can become a deck')
+
+  // The Diagrams chapter draws its own fence: the engine loads lazily, so this
+  // waits for the drawing instead of asserting it synchronously.
+  await files.getByRole('button', { name: 'Welcome' }).click()
+  await expect(editor).toContainText('## Table of contents')
+  await editor.getByText('#Diagrams', { exact: true }).first().click()
+  await expect(editor).toContainText('A drawing that is just a fence')
+  const diagram = page.locator('figure.folio-diagram[data-state="drawn"]')
+  await expect(diagram).toBeVisible({ timeout: 20_000 })
+  await expect(diagram.locator('svg')).toBeVisible()
 
   // Files covers every kind: scroll its own body to the end so the board and
   // asset rows enter the window, then read them.

@@ -19,6 +19,7 @@ nothing is ever written to your computer.
 8. #Search — find a page, a day, a board, or a file.
 9. #[[Editing and tasks]] — Markdown, auto-save, checkboxes, and tables.
 10. #Presenting — turn a page into slides.
+11. #Diagrams — a drawing that is just a code fence.
 
 ## Try it in a minute
 

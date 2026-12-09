@@ -18,6 +18,7 @@ const GUIDE_PAGES = [
   'pages/Search.md',
   'pages/Editing and tasks.md',
   'pages/Presenting.md',
+  'pages/Diagrams.md',
 ]
 
 async function demoIndex() {

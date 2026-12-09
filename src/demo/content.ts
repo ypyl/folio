@@ -11,6 +11,7 @@ import { DemoVaultStorage } from './storage'
 import assetsPage from './vault/pages/Assets.md?raw'
 import boardsPage from './vault/pages/Boards.md?raw'
 import contentsPage from './vault/pages/Contents.md?raw'
+import diagramsPage from './vault/pages/Diagrams.md?raw'
 import editingPage from './vault/pages/Editing and tasks.md?raw'
 import inboxPage from './vault/pages/Inbox.md?raw'
 import journalPage from './vault/pages/Journal.md?raw'
@@ -54,6 +55,7 @@ const PAGES: Readonly<Record<string, string>> = {
   'pages/Assets.md': assetsPage,
   'pages/Boards.md': boardsPage,
   'pages/Contents.md': contentsPage,
+  'pages/Diagrams.md': diagramsPage,
   'pages/Editing and tasks.md': editingPage,
   'pages/Inbox.md': inboxPage,
   'pages/Journal.md': journalPage,
