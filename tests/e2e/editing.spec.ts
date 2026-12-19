@@ -187,6 +187,40 @@ test('a selection inside a code block is visible', async ({ page }) => {
     .toBe('2')
 })
 
+// openspec/specs/editing: the selection layer sits above the text so its tint
+// reads over code panels and inline pills, which means it must stay inert to
+// the pointer. Without that, a drag or click inside an existing selection
+// landed on the layer instead of the editor, leaving the old selection in place.
+test('a drag inside an existing selection replaces it', async ({ page }) => {
+  await installVaultPicker(page)
+  await page.goto('/')
+  await seedVault(page, { 'pages/Notes.md': 'first line words\nsecond line words\n' })
+  await openVault(page)
+  await page.getByRole('button', { name: 'Notes' }).click()
+  await expect(editor(page)).toContainText('first line words')
+
+  const selectionText = (): Promise<string> =>
+    page.evaluate(() => window.getSelection()?.toString() ?? '')
+
+  await editor(page).click()
+  await page.keyboard.press('Control+a')
+  await expect.poll(selectionText).toContain('second line words')
+
+  // Drag within the first line, starting inside the existing selection.
+  const first = (await editor(page).locator('.cm-line').first().boundingBox())!
+  await page.mouse.move(first.x + 2, first.y + 8)
+  await page.mouse.down()
+  await page.mouse.move(first.x + 80, first.y + 8, { steps: 5 })
+  await page.mouse.up()
+  const dragged = await selectionText()
+  expect(dragged.length).toBeGreaterThan(0)
+  expect(dragged).not.toContain('second line')
+
+  // A plain click inside the selection collapses it to a caret.
+  await page.mouse.click(first.x + 40, first.y + 8)
+  expect(await selectionText()).toBe('')
+})
+
 // openspec/specs/editing: a dropped file is copied into the vault and linked,
 // never read into the page. CodeMirror's own drop handler reads every dropped
 // file as text, so a readable one (a certificate, an exported key) landed in

@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.111.2 (2026-12-19)
+
+- a selection can be replaced from inside it
+
 ## v0.111.0 (2026-12-19)
 
 - the demo's guide has a spreadsheets chapter
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.91.0 (2026-11-11)
 
 - enlarge the phone's text
-
-## v0.90.0 (2026-11-11)
-
-- give the phone a three-tab navigation bar

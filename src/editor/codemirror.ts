@@ -1258,7 +1258,14 @@ const folioTheme = EditorView.theme({
   // drag across code showed no selection at all. Above the text the tint reads
   // over every surface, and the multiply keeps the ink legible under it. The
   // layer carries its own inline depth, which only `!important` outranks.
-  '.cm-selectionLayer': { zIndex: '2 !important', mixBlendMode: 'multiply' },
+  // Being above the text, the layer must stay inert to the pointer: otherwise
+  // a press inside a selection lands on its rectangle instead of the content
+  // and the old selection can never be replaced.
+  '.cm-selectionLayer': {
+    zIndex: '2 !important',
+    mixBlendMode: 'multiply',
+    pointerEvents: 'none',
+  },
   '.folio-cm-heading': { fontSize: '1.15em', letterSpacing: '-0.01em' },
   '.folio-cm-url': { color: '#1B365D' }, // --brand: a bare URL reads as a link
   '.folio-cm-marker': { color: '#a8a7a0' },
