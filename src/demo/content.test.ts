@@ -19,6 +19,7 @@ const GUIDE_PAGES = [
   'pages/Editing and tasks.md',
   'pages/Presenting.md',
   'pages/Diagrams.md',
+  'pages/Spreadsheets.md',
 ]
 
 async function demoIndex() {
@@ -30,7 +31,11 @@ describe('the guided demo seed', () => {
     const index = await demoIndex()
     expect(index.graph.pages.has(DEMO_WELCOME_PATH)).toBe(true)
     expect(index.graph.boards).toEqual(['boards/How Folio works.excalidraw'])
-    expect(index.graph.assets).toEqual(['assets/folio-flow.svg', 'assets/reading-list.txt'])
+    expect(index.graph.assets).toEqual([
+      'assets/budget.xlsx',
+      'assets/folio-flow.svg',
+      'assets/reading-list.txt',
+    ])
     expect([...index.graph.pages.values()].filter((p) => p.kind === 'journal')).toHaveLength(3)
     expect(index.pins).toEqual([DEMO_WELCOME_PATH, 'pages/Reminders.md'])
     expect(index.reminders).toEqual([
@@ -76,6 +81,14 @@ describe('the guided demo seed', () => {
     expect(index.graph.pages.get('pages/References.md')!.links.map((l) => l.target)).toContain(
       'missing-topic',
     )
+  })
+
+  it('seeds the demo workbook as real xlsx bytes', async () => {
+    const vault = createDemoVault(TODAY)
+    const bytes = new Uint8Array(await (await vault.readBinary('assets/budget.xlsx')).arrayBuffer())
+    // ZIP local-file signature: the demo asset is a real workbook, not text.
+    expect([bytes[0], bytes[1]]).toEqual([0x50, 0x4b])
+    expect(bytes.length).toBeGreaterThan(0)
   })
 
   it('resolves every board reference to the demo board', async () => {

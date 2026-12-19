@@ -20,23 +20,26 @@ nothing is ever written to your computer.
 9. #[[Editing and tasks]] — Markdown, auto-save, checkboxes, and tables.
 10. #Presenting — turn a page into slides.
 11. #Diagrams — a drawing that is just a code fence.
+12. #Spreadsheets — a workbook opened in the main pane.
 
 ## Try it in a minute
 
 - Open #References and click one of its reference badges.
 - Press `Ctrl/Cmd+P` and search for `page: reminder`.
 - Open the board from #Boards and draw on it.
+- Turn on **Prerelease features** in the folder rail, then open #Spreadsheets
+  and click the budget workbook.
 - Click **Today** on the JOURNAL row, in the left panel: the demo's reminders land in today's note.
 
 ## How the demo is organized
 
-| Path        | What it holds                |
-| ----------- | ---------------------------- |
-| `pages/`    | one Markdown file per page   |
-| `journals/` | one Markdown file per day    |
-| `boards/`   | the `.excalidraw` whiteboard |
-| `assets/`   | an image and a text file     |
-| `.folio/`   | pins and reminder rules      |
+| Path        | What it holds                         |
+| ----------- | ------------------------------------- |
+| `pages/`    | one Markdown file per page            |
+| `journals/` | one Markdown file per day             |
+| `boards/`   | the `.excalidraw` whiteboard          |
+| `assets/`   | an image, a text file, and a workbook |
+| `.folio/`   | pins and reminder rules               |
 
 The sidebar lists all of it. The calendar marks the days that have notes. The
 right panel shows this page's headings and its links.

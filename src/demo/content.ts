@@ -21,6 +21,7 @@ import readingListPage from './vault/pages/Reading list.md?raw'
 import referencesPage from './vault/pages/References.md?raw'
 import remindersPage from './vault/pages/Reminders.md?raw'
 import searchPage from './vault/pages/Search.md?raw'
+import spreadsheetsPage from './vault/pages/Spreadsheets.md?raw'
 import standalonePage from './vault/pages/Standalone.md?raw'
 import waterPage from './vault/pages/Water the plants.md?raw'
 import weeklyPage from './vault/pages/Weekly review.md?raw'
@@ -29,6 +30,7 @@ import todayNote from './vault/journals/today.md?raw'
 import twoDaysAgoNote from './vault/journals/two-days-ago.md?raw'
 import yesterdayNote from './vault/journals/yesterday.md?raw'
 import board from './vault/boards/How Folio works.excalidraw?raw'
+import budgetWorkbook from './vault/assets/budget.xlsx?inline'
 import flowImage from './vault/assets/folio-flow.svg?raw'
 import readingListFile from './vault/assets/reading-list.txt?raw'
 
@@ -65,10 +67,20 @@ const PAGES: Readonly<Record<string, string>> = {
   'pages/References.md': referencesPage,
   'pages/Reminders.md': remindersPage,
   'pages/Search.md': searchPage,
+  'pages/Spreadsheets.md': spreadsheetsPage,
   'pages/Standalone.md': standalonePage,
   'pages/Water the plants.md': waterPage,
   'pages/Weekly review.md': weeklyPage,
   'pages/Welcome.md': welcomePage,
+}
+
+/** Decode a Vite `?inline` data URL into the Blob the demo storage reads.
+ *  Assets are bundled at build time, so the demo's workbook arrives as base64
+ *  and becomes the same bytes a real vault file would hold. */
+function inlineBlob(dataUrl: string, type: string): Blob {
+  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
+  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+  return new Blob([bytes], { type })
 }
 
 /** Build a pristine demo vault. `today` is injectable so tests can pin the
@@ -82,7 +94,7 @@ export function createDemoVault(today: string = localDayString(new Date())): Dem
       .replaceAll('{{yesterday}}', yesterday)
       .replaceAll('{{twoDaysAgo}}', twoDaysAgo)
 
-  const files: Record<string, string> = {
+  const files: Record<string, string | Blob> = {
     '.folio/pins.md': PINS,
     '.folio/reminders.md': renderReminders([
       { recurrence: 'daily', anchor: today, target: 'Water the plants' },
@@ -94,6 +106,10 @@ export function createDemoVault(today: string = localDayString(new Date())): Dem
     'boards/How Folio works.excalidraw': board,
     'assets/folio-flow.svg': flowImage,
     'assets/reading-list.txt': readingListFile,
+    'assets/budget.xlsx': inlineBlob(
+      budgetWorkbook,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ),
   }
   for (const [path, content] of Object.entries(PAGES)) files[path] = fill(content)
   return new DemoVaultStorage(files)

@@ -19,16 +19,16 @@ On a phone the same vault uses three views — **Notes**, **Page**, and
 ## Try the demo
 
 Open the live build and choose **Open the guided demo**. It is a virtual vault
-seeded with pages, journal days, a board, assets, pins, and reminder rules, so
-every feature works without opening a folder or granting a permission. It works
-in any browser, not only Chromium.
+seeded with pages, journal days, a board, a workbook among its assets, pins, and
+reminder rules, so every feature works without opening a folder or granting a
+permission. It works in any browser, not only Chromium.
 
 The demo's **Welcome** page is a table of contents. Each guide page explains one
 feature and demonstrates it with the demo's own content: references, backlinks
 and forwardlinks, Contents, journal, reminders, boards, assets, search, editing
-and tasks, and presentation. Edit anything. The changes last for the session;
-closing the demo or reloading the tab starts it fresh and writes nothing to your
-disk (ADR-0034).
+and tasks, presentation, diagrams, and spreadsheets. Edit anything. The changes
+last for the session; closing the demo or reloading the tab starts it fresh and
+writes nothing to your disk (ADR-0034).
 
 Opening your own folder needs a Chromium browser (Chrome, Edge, Brave) because it
 uses the File System Access API. Every push to `master` builds with

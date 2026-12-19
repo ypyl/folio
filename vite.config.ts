@@ -54,6 +54,10 @@ function excalidrawFonts(): Plugin {
 
 export default defineConfig({
   base,
+  // The demo vault's workbook is a real file under `src/demo/vault/assets/`,
+  // imported as a base64 data URL (`?inline`) so the in-memory demo storage
+  // holds the same bytes a folder would. Register the extension as an asset.
+  assetsInclude: ['**/*.xlsx'],
   plugins: [
     react(),
     excalidrawFonts(),

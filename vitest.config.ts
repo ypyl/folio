@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  // The demo's workbook is a real asset under `src/demo/vault/assets/`, imported
+  // with `?inline` (open-spreadsheets-in-app demo guide).
+  assetsInclude: ['**/*.xlsx'],
   test: {
     globals: true, // RTL auto-cleanup needs a global afterEach
     environment: 'jsdom',

@@ -104,14 +104,31 @@ test('the guided demo opens without a folder picker and demonstrates every featu
   await expect(diagram).toBeVisible({ timeout: 20_000 })
   await expect(diagram.locator('svg')).toBeVisible()
 
+  // The Spreadsheets chapter holds a real workbook: its link opens the sheet
+  // view in the main pane (the e2e build enables the experimental feature).
+  await files.getByRole('button', { name: 'Welcome' }).click()
+  await expect(editor).toContainText('## Table of contents')
+  await editor.getByText('#Spreadsheets', { exact: true }).first().click()
+  await expect(editor).toContainText('A workbook in the vault')
+  await editor.getByText('the demo budget').click({ modifiers: ['Control'] })
+  const sheet = page.locator('[data-sheet-host]')
+  await expect(sheet).toBeVisible({ timeout: 20_000 })
+  await expect(sheet).toContainText('Budget')
+  await expect(sheet).toContainText('Rent')
+  await expect(sheet).toContainText('1200')
+  await expect(sheet).toContainText('Plan')
+
   // Files covers every kind: scroll its own body to the end so the board and
   // asset rows enter the window, then read them.
+  await files.getByRole('button', { name: 'Welcome' }).click()
+  await expect(editor).toContainText('## Table of contents')
   const fileList = files.getByRole('list').last()
   await fileList.evaluate((el) => {
     const body = el.parentElement as HTMLElement
     body.scrollTop = body.scrollHeight
   })
   await expect(files.getByRole('button', { name: 'How Folio works' })).toBeVisible()
+  await expect(files.getByRole('button', { name: 'budget.xlsx' })).toBeVisible()
   await expect(files.getByRole('button', { name: 'folio-flow.svg' })).toBeVisible()
 
   // Today opens the demo's own day and writes its due reminders into it.

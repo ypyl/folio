@@ -20,6 +20,10 @@ from the vault and shows them without copying the file anywhere.
 link opens the file in a new tab. Other types open in the browser when it can show
 them, and download otherwise.
 
+A workbook such as [the demo budget](assets/budget.xlsx) is a file too. With the
+spreadsheet feature on, activating it opens the sheet view instead of downloading
+it; see #Spreadsheets.
+
 ## Adding your own
 
 Drag a file into a page or paste a screenshot. Folio copies it into `assets/`,
