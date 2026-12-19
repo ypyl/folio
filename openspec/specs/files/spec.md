@@ -74,14 +74,15 @@ SHALL be listed like any other.
 Activating a file row — in the Files listing or in a page's Links list — SHALL
 open the file: a type the app shows from a copy SHALL be shown in a new window,
 and any other type, SVG included, SHALL be downloaded for the operating
-system's application. SVG SHALL NOT be shown as a document: a document built
-from a `blob:` URL carries the app's origin, so an SVG's own script would run
-with the app's access. An SVG shown inline in a page is not affected: it is an
-image element, which cannot run script. The file's name SHALL be used as it is.
-The file SHALL NOT be written, the page's Markdown SHALL NOT change, and no app
-state SHALL change: the open page stays open, the active marking does not move,
-the history trail gains no entry, and the search surface is unchanged. A file
-the vault can no longer read SHALL open nothing and leave the app as it is.
+system's application. A spreadsheet file (`.xlsx` or `.xls`) with the
+spreadsheet feature enabled is the exception: it SHALL open in the sheet view,
+becoming the open item in the main pane and entering the session trail, as the
+spreadsheets capability defines. For every other file, the file's name SHALL be
+used as it is. The file SHALL NOT be written, the page's Markdown SHALL NOT
+change, and no app state SHALL change: the open page stays open, the active
+marking does not move, the history trail gains no entry, and the search surface
+is unchanged. A file the vault can no longer read SHALL open nothing and leave
+the app as it is.
 
 #### Scenario: A displayable file opens in a window
 
@@ -127,6 +128,15 @@ the vault can no longer read SHALL open nothing and leave the app as it is.
 - **WHEN** the user activates the row
 - **THEN** nothing opens and the app remains as it was
 
+#### Scenario: A spreadsheet opens in the sheet view
+
+- **GIVEN** a vault containing a `.xlsx` workbook, with the spreadsheet feature
+  enabled and a page open
+- **WHEN** the user activates its row
+- **THEN** the sheet view opens in the main pane, its row is marked active, the
+  history trail records it, no download starts, and the file's bytes are
+  unchanged
+
 ### Requirement: A page's files are listed in its Links list
 
 When a page is open, the Links list SHALL include one row per file the page
@@ -134,9 +144,10 @@ references, after its page rows, labelled with the file's name, marked with an
 `a` badge, and listed in the order the references appear, and never dimmed or
 marked as the open page. Files SHALL be the only file rows besides boards; a
 page's files SHALL NOT appear among the Links page rows, which list page
-references only. Activating a file row SHALL open the file. While the active
-folder is loading the list SHALL show the loading placeholder. Board references
-share this list.
+references only. Activating a file row SHALL open the file; a spreadsheet row
+SHALL open the sheet view when the spreadsheet feature is enabled, as the
+spreadsheets capability defines. While the active folder is loading the list
+SHALL show the loading placeholder. Board references share this list.
 
 #### Scenario: A page's files appear in the Links list
 
@@ -153,10 +164,18 @@ share this list.
 
 #### Scenario: A file row opens instead of navigating
 
-- **GIVEN** an open page whose Links list includes a file row
+- **GIVEN** an open page whose Links list includes a non-spreadsheet file row
 - **WHEN** the user activates that row
 - **THEN** the file opens and the editor keeps showing the same page with the
   same active marking
+
+#### Scenario: A page's spreadsheet link opens the sheet view
+
+- **GIVEN** an open page that links a spreadsheet, with the spreadsheet feature
+  enabled
+- **WHEN** the user activates its file row in the Links list
+- **THEN** the sheet view opens in the main pane and the page's Markdown is
+  unchanged
 
 #### Scenario: A page with no files shows no file rows
 

@@ -26,8 +26,10 @@ The Journal and Files sections SHALL keep independent open and close state.
 The listing SHALL render only the rows near its visible region, so the number of
 rows in the document does not grow with the size of the vault. Windowing SHALL
 NOT change what the listing is: it SHALL cover the whole vault, keep the order
-above, always render the open page's or board's row, and let assistive
-technology read each rendered row's position and the listing's total size.
+above, always render the open page's, board's, or open spreadsheet's row, and
+let assistive technology read each rendered row's position and the listing's
+total size. The row of an open spreadsheet SHALL be marked active like an open
+board's row.
 
 #### Scenario: The Files listing lists the vault's content
 
@@ -72,6 +74,13 @@ technology read each rendered row's position and the listing's total size.
 - **GIVEN** the open page sits far from the current scroll position
 - **WHEN** the Files listing renders
 - **THEN** that page's row is in the document and marked active
+
+#### Scenario: The open spreadsheet's row is active
+
+- **GIVEN** a vault holding a spreadsheet, with the spreadsheet feature enabled
+- **WHEN** the user opens the spreadsheet
+- **THEN** its file row is marked active and stays rendered wherever the listing
+  is scrolled
 
 #### Scenario: Assistive technology reads the whole listing
 
@@ -141,8 +150,10 @@ choosing a sidebar row, with the same active marking. A backlink row — a page
 that references the open page — and a forwardlink row — a page the open page
 references — both open their page. A row naming a page with no note SHALL still
 open a blank page, and a row naming a date SHALL open that journal day. A file
-row or a board row is not a page row: it opens the file or board it names and
-navigates nowhere.
+row or a board row is not a page row: it opens the file or board it names
+without opening a page. A spreadsheet file row with the spreadsheet feature
+enabled SHALL open in the sheet view, recorded in the session trail like a
+board; every other file row SHALL open its file and leave the page as it is.
 
 #### Scenario: A backlink row opens the referring page
 
@@ -171,9 +182,17 @@ navigates nowhere.
 
 #### Scenario: A file row opens without navigating
 
-- **GIVEN** an open page whose Links list includes a file row
+- **GIVEN** an open page whose Links list includes a PDF file row
 - **WHEN** the user chooses that row
 - **THEN** the file opens and the editor keeps showing the same page
+
+#### Scenario: A spreadsheet row opens the sheet view
+
+- **GIVEN** an open page whose Links list includes a spreadsheet row and the
+  spreadsheet feature enabled
+- **WHEN** the user chooses that row
+- **THEN** the sheet view opens in the main pane and the history trail records
+  it
 
 ### Requirement: A page with no note opens blank and is created on first save
 

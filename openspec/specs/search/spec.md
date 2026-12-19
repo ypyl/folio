@@ -343,7 +343,8 @@ together with every other block of the page that holds a match; a result with no
 text match SHALL open without a mark. A journal day with no note SHALL open
 blank and create nothing until the first save. Choosing a board result SHALL
 open the board. Choosing a file result SHALL open the file instead of
-navigating.
+navigating; a spreadsheet file result with the spreadsheet feature enabled SHALL
+open in the sheet view and become the open item.
 
 #### Scenario: Choosing a result opens its page
 
@@ -378,9 +379,17 @@ navigating.
 
 #### Scenario: A file result opens the file
 
-- **WHEN** the user chooses a file result
+- **WHEN** the user chooses a PDF file result
 - **THEN** the file opens, the spotlight closes, the query remains, and the same
   page stays open behind it
+
+#### Scenario: A spreadsheet result opens the sheet view
+
+- **GIVEN** the spreadsheet feature is enabled and a search matches a
+  spreadsheet file by name
+- **WHEN** the user chooses that file result
+- **THEN** the sheet view opens in the main pane, the spotlight closes, and the
+  query remains
 
 ### Requirement: The results view shows the full match set
 
