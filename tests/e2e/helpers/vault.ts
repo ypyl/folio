@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-export type VaultFiles = Record<string, string>
+export type VaultFiles = Record<string, string | { base64: string }>
 
 /**
  * Today's journal path, in the zone the browser is pinned to (UTC), so a test's
@@ -39,8 +39,7 @@ export async function seedVault(page: Page, files: VaultFiles, folder = ''): Pro
   await page.evaluate(
     async ({ entries, name }) => {
       const root = await navigator.storage.getDirectory()
-      const base =
-        name === '' ? root : await root.getDirectoryHandle(name, { create: true })
+      const base = name === '' ? root : await root.getDirectoryHandle(name, { create: true })
       const names: string[] = []
       for await (const [entry] of base.entries()) names.push(entry)
       for (const entry of names) await base.removeEntry(entry, { recursive: true })
@@ -53,11 +52,42 @@ export async function seedVault(page: Page, files: VaultFiles, folder = ''): Pro
         }
         const file = await dir.getFileHandle(parts[parts.length - 1]!, { create: true })
         const writable = await file.createWritable()
-        await writable.write(content)
+        if (typeof content === 'string') {
+          await writable.write(content)
+        } else {
+          const bytes = Uint8Array.from(atob(content.base64), (c) => c.charCodeAt(0))
+          await writable.write(bytes)
+        }
         await writable.close()
       }
     },
     { entries: files, name: folder },
+  )
+}
+
+/** A vault file's bytes, base64-encoded, or null while it does not exist. */
+export async function readVaultFileBase64(
+  page: Page,
+  path: string,
+  folder = '',
+): Promise<string | null> {
+  return page.evaluate(
+    async ({ path, name }) => {
+      try {
+        const parts = path.split('/')
+        const root = await navigator.storage.getDirectory()
+        let dir = name === '' ? root : await root.getDirectoryHandle(name)
+        for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part)
+        const file = await (await dir.getFileHandle(parts[parts.length - 1]!)).getFile()
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        let binary = ''
+        for (const byte of bytes) binary += String.fromCharCode(byte)
+        return btoa(binary)
+      } catch {
+        return null
+      }
+    },
+    { path, name: folder },
   )
 }
 

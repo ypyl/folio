@@ -1,0 +1,24 @@
+/* `opencell/styles.css` bundles Mantine's global reset: it sets `body`'s font,
+   size, line-height, background and colour from Mantine's variables, and sets
+   `:root`'s color-scheme. Those rules are global selectors in the lazy sheet
+   chunk, so once a sheet opens they would override `src/index.css`. These rules
+   load after them and carry higher specificity, keeping the app's own base
+   surface identical whether or not a sheet has been opened. The viewer's own
+   chrome is themed through host-scoped Mantine variables instead. */
+
+:root:root {
+  color-scheme: light;
+}
+
+html body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: var(--near-black);
+  background: var(--parchment);
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: auto;
+}

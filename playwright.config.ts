@@ -26,10 +26,15 @@ export default defineConfig({
     // A dedicated port for the run. Playwright starts and stops this server
     // itself, so no dev server outlives the run. The build it serves is the one
     // a user runs: the session trace has no build flag to set
-    // (release-the-session-trace).
+    // (release-the-session-trace). The spreadsheet feature (open-spreadsheets-
+    // in-app) ships behind a flag that is off in the shipped build, so the e2e
+    // run turns it on to exercise the real viewer.
     command: `npm run dev -- --port ${PORT} --strictPort`,
     url: BASE_URL,
     reuseExistingServer: false,
     timeout: 60_000,
+    env: {
+      VITE_SHEETS: '1',
+    },
   },
 })

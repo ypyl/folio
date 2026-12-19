@@ -55,6 +55,7 @@ Each ADR is a short, self-contained record: why the decision matters, what was d
 | [0036](0036-agent-actions-are-app-actions-with-an-actor.md) | An agent's action is an app action with an actor and a record | Superseded by 0038 |
 | [0037](0037-a-diagram-is-a-render-of-a-fence.md) | A diagram is a render of a fence, not a file | Accepted |
 | [0038](0038-agents-work-the-markdown-through-a-skill.md) | An agent works the Markdown through a skill, not a tool surface | Accepted |
+| [0039](0039-a-spreadsheet-is-a-view-of-a-file.md) | A spreadsheet is a view of a vault file, never a saved copy | Accepted |
 
 ## Adding a new ADR
 

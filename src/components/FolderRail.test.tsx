@@ -252,3 +252,59 @@ describe('FolderRail bottom group', () => {
     screen.getByRole('link', { name: 'Send feedback on GitHub' })
   })
 })
+
+describe('FolderRail prerelease switch (restored for open-spreadsheets-in-app)', () => {
+  it('reports its state and toggles the mode', () => {
+    const onTogglePrerelease = vi.fn()
+    const { rerender } = render(
+      <FolderRail {...railProps({ prerelease: false, onTogglePrerelease })} />,
+    )
+    const toggle = screen.getByRole('button', { name: 'Prerelease features' })
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    expect(toggle.getAttribute('title')).toBe('Prerelease features off')
+    fireEvent.click(toggle)
+    expect(onTogglePrerelease).toHaveBeenCalledTimes(1)
+
+    rerender(<FolderRail {...railProps({ prerelease: true, onTogglePrerelease })} />)
+    const on = screen.getByRole('button', { name: 'Prerelease features' })
+    expect(on.getAttribute('aria-pressed')).toBe('true')
+    expect(on.getAttribute('title')).toBe('Prerelease features on')
+  })
+
+  it('sits before the tour control, which stays the rail last', () => {
+    render(
+      <FolderRail
+        {...railProps({ prerelease: false, onTogglePrerelease: vi.fn(), onTour: vi.fn() })}
+      />,
+    )
+    const nav = screen.getByRole('navigation', { name: 'Open folders' })
+    const controls = nav.querySelectorAll('button')
+    expect(controls[controls.length - 2]).toBe(
+      screen.getByRole('button', { name: 'Prerelease features' }),
+    )
+    expect(controls[controls.length - 1]).toBe(
+      screen.getByRole('button', { name: 'Take the tour' }),
+    )
+  })
+
+  it('sits before the feedback control, which stays the rail last', () => {
+    render(<FolderRail {...railProps({ prerelease: false, onTogglePrerelease: vi.fn() })} />)
+    const nav = screen.getByRole('navigation', { name: 'Open folders' })
+    const controls = nav.querySelectorAll('button')
+    expect(controls[controls.length - 1]).toBe(
+      screen.getByRole('button', { name: 'Prerelease features' }),
+    )
+    const feedback = screen.getByRole('link', { name: 'Send feedback on GitHub' })
+    expect(nav.compareDocumentPosition(feedback) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('renders while restoring and with no folder, and is absent without a handler', () => {
+    const { rerender } = render(
+      <FolderRail {...railProps({ status: 'restoring', onTogglePrerelease: vi.fn() })} />,
+    )
+    screen.getByRole('button', { name: 'Prerelease features' })
+
+    rerender(<FolderRail {...railProps()} />)
+    expect(screen.queryByRole('button', { name: 'Prerelease features' })).toBeNull()
+  })
+})

@@ -28,11 +28,15 @@ import {
 } from './rows'
 import { DraftStore } from './editor/drafts'
 import { BoardView } from './editor/boardView'
+import { SheetView } from './editor/sheetView'
 import { chordToKeyEventInit } from './editor/chord'
 import { deriveContents } from './vault/contents'
 import { copyDroppedFiles } from './vault/assets'
 import { samePageText, withTrailingBlankLine } from './vault/trailing'
-import { isBoardTarget, openVaultPath } from './vault/assetOpen'
+import { isBoardTarget, isSheetTarget, openVaultPath } from './vault/assetOpen'
+import { baseName } from './vault/link'
+import { features } from './features'
+import { usePrerelease } from './prerelease'
 import {
   boardToken,
   isBoardReferenceable,
@@ -92,6 +96,19 @@ const EMPTY_BOARDS: string[] = []
  *  predicate, shared so it is one identity across renders. */
 const NOT_RECORDED = () => false
 
+/** The trail without spreadsheet entries (open-spreadsheets-in-app): when the
+ *  spreadsheet gate turns off, the trail must not keep pointing Back/Forward at
+ *  a view the app no longer opens. The cursor stays on the current entry when it
+ *  survives; otherwise it moves to the last remaining entry. */
+function withoutSheetTrail(trail: Trail): Trail {
+  if (!trail.entries.some((path) => isSheetTarget(path))) return trail
+  const current = trailPath(trail)
+  const entries = trail.entries.filter((path) => !isSheetTarget(path))
+  if (entries.length === 0) return EMPTY_TRAIL
+  const at = current === null ? -1 : entries.indexOf(current)
+  return { entries, cursor: at === -1 ? entries.length - 1 : at }
+}
+
 function App() {
   const { status, folders, activeId, addFolder, addVirtualFolder, activate, closeFolder, goHome } =
     useVault()
@@ -122,6 +139,13 @@ function App() {
   const storage = session?.storage ?? rawStorage
   const { graph, savePage, saveBoard, pins, reminders, saveReminders, reloadPage, togglePin } =
     useIndex(storage, session ?? undefined)
+  // Prerelease mode (restored from add-prerelease-mode for
+  // open-spreadsheets-in-app): an app-level browser preference that turns on
+  // features which ship behind a build-time flag. The effective spreadsheet gate
+  // is the build flag or the mode, computed once and passed to every surface
+  // that reads it.
+  const [prerelease, setPrerelease] = usePrerelease()
+  const sheetsEnabled = features.sheets || prerelease
   // The session opens with the folder and ends when the folder goes away.
   // `start` and `end` are idempotent, so React's StrictMode double mount writes
   // one file and one header.
@@ -133,6 +157,10 @@ function App() {
     }
   }, [session, activeFolder?.name])
   const [activePath, setActivePath] = useState<string | null>(null)
+  // The pending spreadsheet read (open-spreadsheets-in-app): the path of the
+  // read in flight, or null. Another open, a folder switch, or the gate turning
+  // off clears it, so a read that lands late opens nothing.
+  const pendingSheet = useRef<string | null>(null)
   // Session trail of the pages opened so far, plus the cursor marking the open
   // one (add-history-navigation). In memory only, and cleared when the active
   // folder changes (design D3/D5): every route into a page funnels through
@@ -150,8 +178,14 @@ function App() {
   const [stepPlace, setStepPlace] = useState<{ path: string; top: number } | null>(null)
   // Pane mode (search-results-view): the main slot hosts either a page (the
   // editor) or the transient full-results view. ActivePath is untouched in
-  // results mode, so closing it returns to the previously open page.
-  const [mode, setMode] = useState<'page' | 'results' | 'board'>('page')
+  // results mode, so closing it returns to the previously open page. Board and
+  // sheet modes (open-spreadsheets-in-app) host a vault item instead: their
+  // path is the activePath, as a page's is.
+  const [mode, setMode] = useState<'page' | 'results' | 'board' | 'sheet'>('page')
+  // The open sheet's bytes, wrapped as the File the viewer reads. Set together
+  // with the sheet mode; cleared when another item opens so the workbook's bytes
+  // are released.
+  const [sheet, setSheet] = useState<{ path: string; file: File } | null>(null)
   // The no-folder Logseq import (add-logseq-import): the whole flow's view state.
   // Non-null means the center pane hosts the import instead of the editor.
   // Mirror of the latest landed search run (search-results-view): SearchBox
@@ -216,6 +250,8 @@ function App() {
   // view. A folder switch, a folder add, and the folder-change effect all start
   // here. Stable identity so the folder-change effect runs only on folder change.
   const resetOpenPage = useCallback(() => {
+    pendingSheet.current = null
+    setSheet(null)
     setActivePath(null)
     lastKnown.current = null
     resetSearch()
@@ -313,6 +349,8 @@ function App() {
       // Opening anything leaves the results view (search-results-view); the
       // spotlight keeps the query, so its see-all row returns to it later.
       setMode('page')
+      pendingSheet.current = null
+      setSheet(null)
       lastKnown.current = null
       setActivePath(path)
       // Baseline the draft against the index's content for this page. An
@@ -362,6 +400,8 @@ function App() {
       // Same rule as handleSelect: a board row shows the board.
       setChosenView(null)
       setMode('board')
+      pendingSheet.current = null
+      setSheet(null)
       lastKnown.current = null
       setActivePath(path)
       boardOpened()
@@ -386,6 +426,41 @@ function App() {
     [storage, setChosenView, boardOpened],
   )
 
+  // Opening an Excel workbook (open-spreadsheets-in-app): read its bytes through
+  // the storage seam, and only once they land make the sheet the open item in
+  // the main pane. Reading first means a file the vault cannot read opens
+  // nothing and leaves the app as it was. The pending path is cleared by any
+  // other open and by the gate turning off, so a late read never hijacks the
+  // pane; `stepped` is cleared on failure so a failed Back/Forward step does not
+  // swallow the next navigation's trail entry.
+  const handleOpenSheet = useCallback(
+    (path: string) => {
+      if (!sheetsEnabled) return
+      const store = storage
+      if (!store) return
+      pendingSheet.current = path
+      void store.readBinary(path).then(
+        (blob) => {
+          if (pendingSheet.current !== path) return
+          pendingSheet.current = null
+          const name = baseName(path)
+          const file = blob instanceof File && blob.name === name ? blob : new File([blob], name)
+          setChosenView(null)
+          setMode('sheet')
+          lastKnown.current = null
+          setActivePath(path)
+          setSheet({ path, file })
+        },
+        () => {
+          if (pendingSheet.current !== path) return
+          pendingSheet.current = null
+          stepped.current = false
+        },
+      )
+    },
+    [storage, sheetsEnabled, setChosenView],
+  )
+
   // A board reference badge names a board; resolve the name in the board
   // namespace (never the page one) to the path it names, or the path it would
   // create (add-whiteboards, design D2/D3).
@@ -397,14 +472,16 @@ function App() {
     [graph, handleOpenBoard],
   )
 
-  // A trail entry is a page path or a board path; the extension decides which
-  // (add-whiteboards: the extension decides the view).
+  // A trail entry is a page path, a board path, or a spreadsheet path; the
+  // extension decides which (add-whiteboards: the extension decides the view;
+  // open-spreadsheets-in-app adds the gated sheet view).
   const handleOpenPath = useCallback(
     (path: string) => {
       if (isBoardTarget(path)) handleOpenBoard(path)
+      else if (sheetsEnabled && isSheetTarget(path)) handleOpenSheet(path)
       else handleSelect(path)
     },
-    [handleSelect, handleOpenBoard],
+    [handleSelect, handleOpenBoard, handleOpenSheet, sheetsEnabled],
   )
 
   // Back and Forward move the cursor and open the page or board it then marks;
@@ -476,6 +553,8 @@ function App() {
   // re-rendering while typing.
   const handleOpenAsset = useCallback(
     (path: string) => {
+      // Another open supersedes a pending spreadsheet read.
+      pendingSheet.current = null
       // The extension decides the view (add-whiteboards): a `.excalidraw` file
       // opens in the board editor wherever the row came from — a board row, a
       // path link in References, the Assets band, or a search result.
@@ -483,11 +562,18 @@ function App() {
         handleOpenBoard(path)
         return
       }
+      // The gated spreadsheet view (open-spreadsheets-in-app): `.xlsx`/`.xls`
+      // opens in the main pane while the gate is on; otherwise it falls through
+      // to the existing window/download behavior.
+      if (sheetsEnabled && isSheetTarget(path)) {
+        handleOpenSheet(path)
+        return
+      }
       const store = storage
       if (!store) return
       void openVaultPath(path, (assetPath) => store.readBinary(assetPath))
     },
-    [storage, handleOpenBoard],
+    [storage, handleOpenBoard, handleOpenSheet, sheetsEnabled],
   )
 
   // Every landed run updates the pane's source; a run with no matches leaves
@@ -595,6 +681,19 @@ function App() {
   useEffect(() => {
     prunePlaces(places.current, trail)
   }, [trail])
+
+  // The spreadsheet gate turned off (open-spreadsheets-in-app): cancel any
+  // pending read, close an open sheet back to the home rule, and drop sheet
+  // paths from the trail so Back/Forward never try to reopen a hidden view.
+  useEffect(() => {
+    if (sheetsEnabled) return
+    pendingSheet.current = null
+    if (mode === 'sheet') {
+      // oxlint-disable-next-line react/set-state-in-effect
+      resetOpenPage()
+    }
+    setTrail((prev) => withoutSheetTrail(prev))
+  }, [sheetsEnabled, mode, resetOpenPage])
 
   // The page to show: fresh from the active graph, else the last-known
   // content for that path, else nothing. The ref read is the
@@ -1348,7 +1447,9 @@ function App() {
             ? 'Folio'
             : mode === 'board'
               ? boardStem(activePath)
-              : (page?.title ?? stem(activePath))
+              : mode === 'sheet'
+                ? baseName(activePath)
+                : (page?.title ?? stem(activePath))
   const barTitleAction =
     compactView !== 'editor'
       ? undefined
@@ -1530,6 +1631,10 @@ function App() {
             // so the rail's bottom slot holds the tour there and feedback
             // everywhere else.
             onTour={onTour}
+            // The prerelease switch (restored for open-spreadsheets-in-app):
+            // an app-level browser preference, never written to the vault.
+            prerelease={prerelease}
+            onTogglePrerelease={() => setPrerelease(!prerelease)}
             // Closing a folder forgets it; closing the active one returns home
             // (close-folders). The activeFolder?.id effect resets the page.
             onClose={(id) => void closeFolder(id)}
@@ -1606,6 +1711,15 @@ function App() {
                 onChange={handleBoardEdit}
               />
             )
+          ) : mode === 'sheet' && sheetsEnabled ? (
+            // A spreadsheet opens in the main pane (open-spreadsheets-in-app).
+            // App only enters sheet mode after the read lands, so the sheet
+            // state carries the File; the key remounts on a path switch.
+            sheet !== null && sheet.path === activePath ? (
+              <SheetView key={sheet.path} file={sheet.file} />
+            ) : (
+              <div className="sheet-placeholder" aria-busy="true" />
+            )
           ) : (
             <EditorPane
               // Keyed by the pane's identity (see `paneKey`): each page gets a
@@ -1628,6 +1742,10 @@ function App() {
               highlight={matchHighlight?.path === activePath ? matchHighlight : null}
               onOpenReference={handleOpenReference}
               onBoardLink={handleOpenBoard}
+              // Gated: only a build or mode that enables spreadsheets routes a
+              // `.xlsx`/`.xls` link to the sheet view; otherwise the editor's
+              // default download path handles it (open-spreadsheets-in-app).
+              onSheetLink={sheetsEnabled ? handleOpenSheet : undefined}
               suggest={suggest}
               suggestBoards={suggestBoardRows}
               suggestFiles={suggestFileRows}

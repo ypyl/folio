@@ -27,6 +27,11 @@ interface FolderRailProps {
    *  control in place of the feedback anchor. The same optional-callback shape
    *  `onAdd` uses. */
   onTour?: () => void
+  /** Prerelease mode, and the control that flips it (restored for
+   *  open-spreadsheets-in-app). The switch renders in the bottom group before
+   *  the tour or feedback control, which stays the rail's last control. */
+  prerelease?: boolean
+  onTogglePrerelease?: () => void
   /** The whole left navigation is folded (collapse-rail-with-sidebar): the rail
    *  keeps its grid slot via `visibility: hidden` and leaves the tab order, the
    *  same way the sidebar does. */
@@ -58,6 +63,8 @@ export function FolderRail({
   searchDisabled = false,
   onAdd,
   onTour,
+  prerelease = false,
+  onTogglePrerelease,
   collapsed = false,
   onActivate,
   onClose,
@@ -151,9 +158,35 @@ export function FolderRail({
         </>
       )}
       {/* The rail's foot: the bottom group, held to the bottom edge however
-          many folders are listed. */}
+          many folders are listed. It holds the prerelease switch (when App
+          offers it) before the one slot control: the tour in the demo, the
+          feedback anchor everywhere else. */}
       <div className={styles.railFoot}>
         <div className={styles.railBottom}>
+          {onTogglePrerelease && (
+            <button
+              type="button"
+              className={styles.prerelease}
+              onClick={onTogglePrerelease}
+              aria-pressed={prerelease}
+              title={prerelease ? 'Prerelease features on' : 'Prerelease features off'}
+              aria-label="Prerelease features"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className={styles.prereleaseIcon}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" />
+                <path d="M7 15h10" />
+              </svg>
+            </button>
+          )}
           {onTour ? (
             <button
               type="button"

@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.110.0 (2026-12-19)
+
+- open Excel workbooks in an in-app sheet view
+
 ## v0.109.0 (2026-12-09)
 
 - the demo's guide has a diagrams chapter
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.89.0 (2026-11-11)
 
 - give the phone an app-scale design
-
-## v0.88.2 (2026-11-11)
-
-- show the page when its own row is selected

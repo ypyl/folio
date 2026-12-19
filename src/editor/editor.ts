@@ -77,6 +77,11 @@ export interface EditorAdapter {
    *  (add-whiteboards: the extension decides the view). The callback receives
    *  the vault path; the app opens the board editor for it. */
   onBoardLink(listener: (path: string) => void): void
+  /** Subscribe to activation of a link whose destination is a spreadsheet file
+   *  (open-spreadsheets-in-app), or pass null when the feature gate is off so
+   *  such links take the default download path. The callback receives the vault
+   *  path; the app reads it and opens the sheet view. */
+  onSheetLink(listener: ((path: string) => void) | null): void
   /** The app supplies the vault's file bytes through this, for a link that
    *  points at a vault path (open-vault-assets). Runs the other way, like the
    *  suggestion source: the editor asks when a link is activated, the app

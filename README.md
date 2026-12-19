@@ -43,6 +43,7 @@ uses the File System Access API. Every push to `master` builds with
 - Daily journal pages with a calendar
 - Whiteboards: `.excalidraw` boards under `boards/`, referenced with `#!` tokens and edited in the pane
 - Assets: drag, drop, or paste files into a page; browse them in the sidebar and open them from a page
+- Spreadsheets (experimental): open a vault's `.xlsx` and `.xls` workbooks in the main pane with `opencell` instead of downloading them — read-only on disk, with in-memory edits discarded when the sheet closes (turn on **Prerelease features** on the folder rail; see [Spreadsheets](#spreadsheets-experimental))
 - Full-text search over pages and journals, and by name over assets and boards, with operators that lead with the kind or field you name (see [Searching](#searching))
 - Favorites, back/forward history, and a status bar: Back and Forward return to a page at the place you left it in it, the open page's name in the bar reveals its row in Files, creating the page first when it has no file yet, and a journal day's name shows and focuses that day in the calendar; the version at the bar's trailing edge opens a list of what the running build changed (see [Changelog](#changelog))
 - An elsewhere-edit warning: when another tab or tool changes the page you are editing, the status bar reads "Edited elsewhere" instead of "Unsaved changes", and activating the label takes the file's text back; keep typing and your own save wins, clearing the warning
@@ -139,6 +140,29 @@ keeps its source under one quiet line saying it could not be drawn, so a bad
 diagram is text rather than a broken box. The engine is fetched the first time a
 diagram is drawn, never at startup, and a vault with no diagram never downloads
 it.
+
+## Spreadsheets (experimental)
+
+An Excel workbook in the vault — `.xlsx` or `.xls`, usually under `assets/` — can
+be opened in the main pane instead of downloaded. The feature ships behind the
+experimental gate: turn on **Prerelease features** in the folder rail, or run a
+development build with `VITE_SHEETS=1`. While the gate is off, spreadsheets keep
+their ordinary download behavior.
+
+Activate a workbook from the Files listing, a page's Links list, an ordinary
+Markdown link in a page, a search result, or Back/Forward. The sheet view becomes
+the open item like a board: its file row is marked active, and Back returns to
+the page you came from. The viewer is `opencell`; it loads only when a
+spreadsheet first opens and is not part of the offline install.
+
+The sheet view is a preview, not an editor. It reads the file's bytes once and
+never writes the workbook or any page; cell edits the viewer accepts live in
+memory only and disappear when the sheet closes. A workbook with formulas
+shows the values the file stored, and a malformed or encrypted workbook reports
+its problem in the viewer's own notice. The viewer's chrome uses Folio's
+palette, and its bundled base stylesheet is isolated so the rest of the app keeps
+its parchment surface and font after a sheet opens. The file is never uploaded:
+the workbook is read in the tab.
 
 ## Changelog
 
@@ -237,6 +261,7 @@ your text (see [Diagnostics](#diagnostics)).
 - File System Access API (Chromium-first: Chrome, Edge, Brave)
 - [CodeMirror 6](https://codemirror.net/) for the page surface: the Markdown text, with inline images, tables, and references rendered as view-only decorations (ADR-0029)
 - [Excalidraw](https://excalidraw.com/) for whiteboards
+- [opencell](https://www.npmjs.com/package/opencell) for the experimental spreadsheet viewer
 - [Fuse.js](https://www.fusejs.io/) for search
 - `vite-plugin-pwa` for offline and install
 - Vitest for tests, oxlint/oxfmt for lint and format

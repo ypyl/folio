@@ -54,6 +54,7 @@ import { blockLineRange, blockStartLines } from '../lineAnchors'
 import { REFERENCE_CLASS, blockType, renderBlock, renderInline } from '../markdown/render'
 import {
   isBoardTarget,
+  isSheetTarget,
   isVaultRelative,
   openExternal,
   openVaultTarget,
@@ -1356,6 +1357,9 @@ export class CodeMirrorAdapter implements EditorAdapter {
   private renderListener: (() => void) | null = null
   private referenceClickListener: ((target: string, kind: 'page' | 'board') => void) | null = null
   private boardLinkListener: ((path: string) => void) | null = null
+  /** The gated spreadsheet link handler (open-spreadsheets-in-app): null while
+   *  the feature is off, so spreadsheet links keep the download path. */
+  private sheetLinkListener: ((path: string) => void) | null = null
   private assetReader: ((path: string) => Promise<Blob>) | null = null
   /** The drawing runtime the pane supplies (add-mermaid-diagrams). Null until it
    *  does, which leaves the diagram field out of the view entirely. */
@@ -1533,6 +1537,10 @@ export class CodeMirrorAdapter implements EditorAdapter {
     this.boardLinkListener = listener
   }
 
+  onSheetLink(listener: ((path: string) => void) | null): void {
+    this.sheetLinkListener = listener
+  }
+
   setAssetReader(reader: (path: string) => Promise<Blob>): void {
     this.assetReader = reader
   }
@@ -1639,11 +1647,13 @@ export class CodeMirrorAdapter implements EditorAdapter {
 
   /** A link's destination. The policy is the vault layer's, not this adapter's
    *  (ADR-0010): `vaultTarget` decides whether the target is a vault path at all
-   *  and decodes it, `isBoardTarget` sends a board to the board view, and
-   *  `openVaultTarget` reads the file and chooses a window for a type the browser
-   *  shows from a download for the rest. Everything else goes through
-   *  `openExternal`, which opens only a URL carrying a scheme the browser can
-   *  open — so a fragment, an absolute path, or a relative one opens nothing. */
+   *  and decodes it, `isBoardTarget` sends a board to the board view,
+   *  `isSheetTarget` sends a spreadsheet to the sheet view while the app has
+   *  supplied a handler (open-spreadsheets-in-app), and `openVaultTarget` reads
+   *  the file and chooses a window for a type the browser shows from a download
+   *  for the rest. Everything else goes through `openExternal`, which opens only
+   *  a URL carrying a scheme the browser can open - so a fragment, an absolute
+   *  path, or a relative one opens nothing. */
   private openDestination(href: string): void {
     const path = vaultTarget(href)
     if (path === null) {
@@ -1652,6 +1662,10 @@ export class CodeMirrorAdapter implements EditorAdapter {
     }
     if (isBoardTarget(path)) {
       this.boardLinkListener?.(path)
+      return
+    }
+    if (isSheetTarget(path) && this.sheetLinkListener) {
+      this.sheetLinkListener(path)
       return
     }
     const reader = this.assetReader

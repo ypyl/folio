@@ -169,12 +169,17 @@ content is taller than the pane.
 
 ### The rail's bottom slot
 
-The rail's bottom group holds exactly one control, kept at the rail's bottom edge
-however many folders are listed, and which control it is depends on the vault:
-while the guided demo is the active folder, and only above the compact breakpoint,
-the slot holds the `?` that starts the tour; in every other state it holds the
-feedback link out to the project's new-issue page. The tour is the demo's, so a
-real folder's rail has no tour control at all.
+The rail's bottom group holds the prerelease switch followed by exactly one slot
+control, all kept at the rail's bottom edge however many folders are listed. The
+prerelease switch turns prerelease mode on and off: it takes the search trigger's
+surface (hairline `--border`, `--ivory` fill, `--dark-warm` ink, 40px box, 48px
+on the compact shell) and while the mode is on it carries `--brand-tint` fill,
+a `--brand` border, and `--brand` ink, with `aria-pressed` reporting the state.
+The slot control depends on the vault: while the guided demo is the active
+folder, and only above the compact breakpoint, it holds the `?` that starts the
+tour; in every other state it holds the feedback link out to the project's
+new-issue page. The prerelease switch sits before it, so the slot control stays
+the rail's last control. A real folder's rail has no tour control at all.
 
 Both take the same surface (hairline `--border`, `--ivory` fill, `--dark-warm`
 ink) and the rail's 40px box, 48px on the compact shell, so the slot never
@@ -204,6 +209,23 @@ The canvas's crosshair cursor is the app's too: for the drawing tools it is an
 ink-blue cross with a light halo, not the platform's crosshair, whose colour the
 app cannot set. The editor's own cursors — the hand's grab, the eraser's circle,
 the laser's — stay as they are.
+
+### The sheet view
+
+A spreadsheet's grid, tabs, and chrome are drawn by the embedded `opencell`
+viewer in the main pane. Its Mantine variables are scoped to the sheet host and
+mapped onto the app's tokens — `--parchment` body, `--ivory` and `--warm-sand`
+surfaces, `--near-black`, `--dark-warm`, and `--stone` ink, `--brand` and
+`--brand-tint` accents, hairline borders, the interface font — and the viewer is
+forced to the light colour scheme so a dark OS setting cannot recolour it. Its
+selection outline and cell editor border map to `--brand`, `--ivory`, and
+`--near-black` in place of the library's inline blue. The workbook's own cell
+styles and the library's layout stay as they are.
+
+Mantine's bundled global reset styles `html`/`body`; it arrives with the lazy
+sheet chunk, so a follow-up isolation stylesheet restores the app's own body
+background, text colour, and font. Opening a sheet leaves the rest of the app
+looking exactly as it did.
 
 ### Side panes are columns of bands
 

@@ -37,6 +37,7 @@ export class FakeEditor implements EditorAdapter {
   private renderListeners: (() => void)[] = []
   private referenceListeners: ((target: string, kind: ReferenceKind) => void)[] = []
   private boardLinkListeners: ((path: string) => void)[] = []
+  private sheetLinkHandler: ((path: string) => void) | null = null
   /** Every attached vault reader, in order (open-vault-assets) — lets pane
    *  tests assert the pane wired one, and read a vault file as it would. */
   readonly assetReaders: ((path: string) => Promise<Blob>)[] = []
@@ -80,6 +81,7 @@ export class FakeEditor implements EditorAdapter {
     this.renderListeners = []
     this.referenceListeners = []
     this.boardLinkListeners = []
+    this.sheetLinkHandler = null
     this.suggestionSources = null
   }
 
@@ -143,6 +145,10 @@ export class FakeEditor implements EditorAdapter {
     this.boardLinkListeners.push(listener)
   }
 
+  onSheetLink(listener: ((path: string) => void) | null): void {
+    this.sheetLinkHandler = listener
+  }
+
   setAssetReader(reader: (path: string) => Promise<Blob>): void {
     this.assetReaders.push(reader)
   }
@@ -178,6 +184,12 @@ export class FakeEditor implements EditorAdapter {
   /** Test hook: simulate activating a link whose destination is a board file. */
   emitBoardLink(path: string): void {
     for (const listener of this.boardLinkListeners) listener(path)
+  }
+
+  /** Test hook: simulate activating a link whose destination is a spreadsheet
+   *  file (open-spreadsheets-in-app). Does nothing when no handler is attached. */
+  emitSheetLink(path: string): void {
+    this.sheetLinkHandler?.(path)
   }
 
   /** Test hook: simulate a user edit producing `markdown`. */

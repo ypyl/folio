@@ -11,6 +11,7 @@ import { FileSystemVaultStorage } from './vault/fs'
 import { dayLabel, monthYearLabel } from './components/months'
 import { localDayString } from './vault/index'
 import type { EditorAdapter } from './editor/editor'
+import { features } from './features'
 import { COMPACT_QUERY } from './compact'
 
 // jsdom 30 has no <dialog> modal API, so `showModal()` cannot open the
@@ -70,6 +71,17 @@ vi.mock('./editor/boardView', () => ({
   }) => {
     boardInstances.list.push({ scene: initialScene, token: boardToken, onChange })
     return <div data-testid="board-view" data-scene={initialScene} />
+  },
+}))
+
+// The sheet viewer is lazily imported and loads opencell; App tests stub it
+// (open-spreadsheets-in-app). The stub records the File it was handed so the
+// route, read, and pane switch are observable without the viewer.
+const sheetInstances = vi.hoisted(() => ({ list: [] as File[] }))
+vi.mock('./editor/sheetView', () => ({
+  SheetView: ({ file }: { file: File }) => {
+    sheetInstances.list.push(file)
+    return <div data-testid="sheet-view" data-name={file.name} />
   },
 }))
 
@@ -171,6 +183,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   localStorage.clear()
+  features.sheets = false
 })
 
 type FakeView = EditorAdapter & {
@@ -4173,5 +4186,221 @@ describe('diagrams render in every build (release-mermaid-diagrams)', () => {
 
     // The drawing runtime needs no switch to flip: it ships in every build.
     expect(supplied.diagramsSupplied()).not.toBeNull()
+  })
+})
+
+describe('spreadsheets in the main pane (open-spreadsheets-in-app)', () => {
+  const sheetTree = () =>
+    buildTree({
+      pages: {
+        'Report.md': 'Started the report: [Q3 workbook](assets/q3.xlsx).',
+        'Welcome.md': 'Welcome home.',
+      },
+      journals: { '2026-09-15.md': 'Today.' },
+      assets: { 'q3.xlsx': 'xlsx bytes' },
+    })
+
+  const openReport = async (tree: FakeDirectoryHandle) => {
+    fireEvent.click(filesSection().getByRole('button', { name: 'Report' }))
+    await waitFor(() => expect(editor().content).toContain('Q3 workbook'))
+    return tree
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('opens a workbook from the Files row in the main pane and records it in the trail', async () => {
+    features.sheets = true
+    sheetInstances.list.length = 0
+    render(<App />)
+    const tree = await openFixture(sheetTree())
+    await openReport(tree)
+    const row = filesSection().getByRole('button', { name: 'q3.xlsx' })
+    fireEvent.click(row)
+
+    const sheet = await screen.findByTestId('sheet-view')
+    expect(sheet.getAttribute('data-name')).toBe('q3.xlsx')
+    expect(sheetInstances.list.at(-1)?.name).toBe('q3.xlsx')
+    expect(await sheetInstances.list.at(-1)?.text()).toBe('xlsx bytes')
+    // The file's row is the open item, and the editor has left the main pane.
+    await waitFor(() => expect(row.getAttribute('aria-current')).toBe('page'))
+    expect(screen.queryByRole('main')).toBeNull()
+
+    // The file's bytes are unchanged and the vault gained no file.
+    const assetsDir = tree.children.get('assets') as FakeDirectoryHandle
+    const file = assetsDir.children.get('q3.xlsx') as FakeFileHandle
+    expect(await (await file.getFile()).text()).toBe('xlsx bytes')
+
+    // Back returns to the page; Forward returns to the sheet.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await waitFor(() => screen.getByRole('main'))
+    expect(editor().content).toContain('Q3 workbook')
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }))
+    await screen.findByTestId('sheet-view')
+  })
+
+  it('opens a workbook from a page Links row', async () => {
+    features.sheets = true
+    sheetInstances.list.length = 0
+    render(<App />)
+    const tree = await openFixture(sheetTree())
+    await openReport(tree)
+
+    fireEvent.click(links().getByRole('button', { name: 'q3.xlsx' }))
+    await screen.findByTestId('sheet-view')
+  })
+
+  it('opens a workbook from a search result', async () => {
+    features.sheets = true
+    sheetInstances.list.length = 0
+    render(<App />)
+    await openFixture(
+      buildTree({
+        pages: { 'Report.md': 'no workbook references here' },
+        journals: { '2026-09-15.md': 'Today.' },
+        assets: { 'q3.xlsx': 'xlsx bytes' },
+      }),
+    )
+
+    const input = searchInput()
+    fireEvent.change(input, { target: { value: 'xlsx' } })
+    const option = await screen.findByRole('option', { name: /q3\.xlsx/ })
+    fireEvent.click(option)
+    await screen.findByTestId('sheet-view')
+  })
+
+  it('opens a workbook from an editor link only while the gate is on', async () => {
+    features.sheets = true
+    sheetInstances.list.length = 0
+    render(<App />)
+    const tree = await openFixture(sheetTree())
+    await openReport(tree)
+
+    act(() =>
+      (editor() as unknown as { emitSheetLink: (path: string) => void }).emitSheetLink(
+        'assets/q3.xlsx',
+      ),
+    )
+    await screen.findByTestId('sheet-view')
+  })
+
+  it('opens nothing when the vault cannot read the workbook', async () => {
+    features.sheets = true
+    sheetInstances.list.length = 0
+    render(<App />)
+    const tree = await openFixture(sheetTree())
+    await openReport(tree)
+    const assetsDir = tree.children.get('assets') as FakeDirectoryHandle
+    assetsDir.children.delete('q3.xlsx')
+
+    fireEvent.click(filesSection().getByRole('button', { name: 'q3.xlsx' }))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(screen.queryByTestId('sheet-view')).toBeNull()
+    expect(screen.getByRole('main')).toBeTruthy()
+    expect(editor().content).toContain('Q3 workbook')
+  })
+
+  it('a read that lands after another open changes nothing', async () => {
+    features.sheets = true
+    sheetInstances.list.length = 0
+    render(<App />)
+    const tree = await openFixture(sheetTree())
+    await openReport(tree)
+
+    let resolveRead: (blob: Blob) => void = () => {}
+    const readBinary = FileSystemVaultStorage.prototype.readBinary
+    const spy = vi
+      .spyOn(FileSystemVaultStorage.prototype, 'readBinary')
+      .mockImplementation(function (this: FileSystemVaultStorage, path: string) {
+        if (path === 'assets/q3.xlsx') {
+          return new Promise<Blob>((resolve) => {
+            resolveRead = resolve
+          })
+        }
+        return readBinary.call(this, path)
+      })
+    try {
+      fireEvent.click(filesSection().getByRole('button', { name: 'q3.xlsx' }))
+      fireEvent.click(filesSection().getByRole('button', { name: 'Welcome' }))
+      await waitFor(() => expect(editor().content).toContain('Welcome home.'))
+      await act(async () => resolveRead(new Blob(['xlsx bytes'])))
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(screen.queryByTestId('sheet-view')).toBeNull()
+      expect(screen.getByRole('main')).toBeTruthy()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('downloads spreadsheets as before while the gate is off', async () => {
+    sheetInstances.list.length = 0
+    render(<App />)
+    const tree = await openFixture(sheetTree())
+    await openReport(tree)
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const create = URL.createObjectURL
+    const revoke = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:sheet')
+    URL.revokeObjectURL = vi.fn()
+    try {
+      // An editor link to a workbook also takes the download path while off.
+      act(() =>
+        (editor() as unknown as { emitSheetLink: (path: string) => void }).emitSheetLink(
+          'assets/q3.xlsx',
+        ),
+      )
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(screen.queryByTestId('sheet-view')).toBeNull()
+
+      fireEvent.click(filesSection().getByRole('button', { name: 'q3.xlsx' }))
+      await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+      expect(screen.queryByTestId('sheet-view')).toBeNull()
+      expect(sheetInstances.list).toEqual([])
+      expect(screen.getByRole('main')).toBeTruthy()
+    } finally {
+      URL.createObjectURL = create
+      URL.revokeObjectURL = revoke
+    }
+  })
+
+  it('turns the sheet view on with prerelease mode, and turning it off closes the open sheet', async () => {
+    localStorage.setItem('folio.prerelease', '1')
+    sheetInstances.list.length = 0
+    render(<App />)
+    await openFixture(sheetTree())
+    const toggle = screen.getByRole('button', { name: 'Prerelease features' })
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(filesSection().getByRole('button', { name: 'q3.xlsx' }))
+    await screen.findByTestId('sheet-view')
+
+    // Turning the mode off hides the view and returns the app to its home rule.
+    fireEvent.click(toggle)
+    await waitFor(() => expect(screen.queryByTestId('sheet-view')).toBeNull())
+    await waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('false'))
+    expect(localStorage.getItem('folio.prerelease')).toBe('0')
+    await waitFor(() => expect(screen.getByRole('main')).toBeTruthy())
+
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const create = URL.createObjectURL
+    const revoke = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:sheet')
+    URL.revokeObjectURL = vi.fn()
+    try {
+      fireEvent.click(filesSection().getByRole('button', { name: 'q3.xlsx' }))
+      await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+      expect(screen.queryByTestId('sheet-view')).toBeNull()
+    } finally {
+      URL.createObjectURL = create
+      URL.revokeObjectURL = revoke
+    }
   })
 })

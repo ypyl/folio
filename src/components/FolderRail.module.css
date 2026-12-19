@@ -32,6 +32,7 @@
 .search,
 .add,
 .avatar,
+.prerelease,
 .feedback,
 .tour {
   flex-shrink: 0;
@@ -102,12 +103,47 @@
   background: var(--ivory);
 }
 
-/* The bottom group holds exactly one control: the demo's tour, otherwise the
-   feedback anchor. */
+/* The bottom group (restored add-prerelease-mode): the prerelease switch
+   followed by at most one slot control — the demo's tour, otherwise the
+   feedback anchor. The gap keeps the two controls distinct when both show. */
 .railBottom {
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 8px;
+}
+
+/* Prerelease switch: the search trigger's surface, with the ink-blue accent
+   while the mode is on, so the state is visible. */
+.prerelease {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--ivory);
+  color: var(--dark-warm);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.prerelease:hover {
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+.prerelease[aria-pressed='true'] {
+  background: var(--brand-tint);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.prereleaseIcon {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 
 /* Feedback control (add-a-feedback-control): a link out to the issue tracker,

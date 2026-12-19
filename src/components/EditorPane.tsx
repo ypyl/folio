@@ -144,6 +144,7 @@ export function EditorPane({
   onAttachFiles,
   onOpenReference,
   onBoardLink,
+  onSheetLink,
   readAsset,
   suggest,
   suggestBoards,
@@ -216,6 +217,10 @@ export function EditorPane({
   /** Open the board a link to a `.excalidraw` path points at (add-whiteboards:
    *  the extension decides the view). */
   onBoardLink?: (path: string) => void
+  /** Open the sheet a link to a `.xlsx`/`.xls` path points at
+   *  (open-spreadsheets-in-app). Absent while the feature gate is off, so such
+   *  links keep the editor's default window/download path. */
+  onSheetLink?: (path: string) => void
   /** Completion candidates for the reference being typed
    *  (add-reference-autocomplete); the app answers by page name. */
   suggest?: (query: string) => Suggestion[]
@@ -322,11 +327,14 @@ export function EditorPane({
   // click must resolve against the live graph, not the mount-time one.
   const openReferenceRef = useRef(onOpenReference)
   const boardLinkRef = useRef(onBoardLink)
+  const sheetLinkRef = useRef(onSheetLink)
   const suggestBoardsRef = useRef(suggestBoards)
   useEffect(() => {
     openReferenceRef.current = onOpenReference
     boardLinkRef.current = onBoardLink
-  })
+    sheetLinkRef.current = onSheetLink
+    adapterRef.current?.onSheetLink(onSheetLink ? (path) => sheetLinkRef.current?.(path) : null)
+  }, [onOpenReference, onBoardLink, onSheetLink])
 
   // Same reason for the completion sources: the app's pools are replaced on
   // every save, and the editor mounts once per page.
@@ -398,6 +406,7 @@ export function EditorPane({
     adapter.onRender(() => updateImages())
     adapter.onReferenceClick((target, kind) => openReferenceRef.current?.(target, kind))
     adapter.onBoardLink((path) => boardLinkRef.current?.(path))
+    adapter.onSheetLink(sheetLinkRef.current ? (path) => sheetLinkRef.current?.(path) : null)
     // Vault links (open-vault-assets): the bytes behind a link that points into
     // the vault, read at activation time through the live prop, exactly as the
     // image pass reads it. A pane with no reader leaves the adapter's own

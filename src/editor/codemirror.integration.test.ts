@@ -760,6 +760,44 @@ describe('a vault link opens through the vault layer', () => {
     )
     expect(onBoard).toHaveBeenCalledWith('boards/Plan.excalidraw')
   })
+
+  it('sends a gated spreadsheet path to the sheet handler', async () => {
+    const el = await open('see [Q3](assets/q3.xlsx) end\n')
+    const onSheet = vi.fn()
+    adapter?.onSheetLink(onSheet)
+    const view = (adapter as unknown as { view: EditorView }).view
+    ;(view as unknown as { posAtCoords: () => number }).posAtCoords = () => 6
+    el.querySelector('.cm-content')?.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, ctrlKey: true }),
+    )
+    expect(onSheet).toHaveBeenCalledWith('assets/q3.xlsx')
+  })
+
+  it('keeps the default file path when the sheet handler is cleared', async () => {
+    const el = await open('see [Q3](assets/q3.xlsx) end\n')
+    const read = vi.fn(() => Promise.resolve(new Blob(['xlsx bytes'])))
+    adapter?.setAssetReader(read)
+    adapter?.onSheetLink(null)
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const create = URL.createObjectURL
+    const revoke = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:sheet')
+    URL.revokeObjectURL = vi.fn()
+    try {
+      const view = (adapter as unknown as { view: EditorView }).view
+      ;(view as unknown as { posAtCoords: () => number }).posAtCoords = () => 6
+      el.querySelector('.cm-content')?.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, ctrlKey: true }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(read).toHaveBeenCalledWith('assets/q3.xlsx')
+      expect(click).toHaveBeenCalledTimes(1)
+    } finally {
+      URL.createObjectURL = create
+      URL.revokeObjectURL = revoke
+      click.mockRestore()
+    }
+  })
 })
 
 describe('a destination is not prose', () => {

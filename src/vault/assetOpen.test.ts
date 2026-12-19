@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   isBoardTarget,
   isDisplayable,
+  isSheetTarget,
   mimeFor,
   openVaultPath,
   openVaultTarget,
@@ -224,5 +225,21 @@ describe('isBoardTarget (add-whiteboards: the extension decides the view)', () =
     expect(isBoardTarget('assets/shot.png')).toBe(false)
     expect(isBoardTarget('pages/notes.md')).toBe(false)
     expect(isBoardTarget('boards/readme.txt')).toBe(false)
+  })
+})
+
+describe('isSheetTarget (open-spreadsheets-in-app: the extension decides the view)', () => {
+  it('is true for .xlsx and .xls anywhere, in either case', () => {
+    expect(isSheetTarget('assets/q3.xlsx')).toBe(true)
+    expect(isSheetTarget('assets/Q3 report.XLS')).toBe(true)
+    expect(isSheetTarget('notes/budget.xlsx')).toBe(true)
+  })
+
+  it('is false for every other vault file', () => {
+    expect(isSheetTarget('assets/q3.pdf')).toBe(false)
+    expect(isSheetTarget('assets/q3.xlsm')).toBe(false)
+    expect(isSheetTarget('assets/q3.csv')).toBe(false)
+    expect(isSheetTarget('pages/sheet.xlsx.md')).toBe(false)
+    expect(isSheetTarget('boards/plan.excalidraw')).toBe(false)
   })
 })

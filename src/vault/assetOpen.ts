@@ -160,6 +160,18 @@ export function isBoardTarget(path: string): boolean {
   return path.toLowerCase().endsWith('.excalidraw')
 }
 
+/** Workbook extensions the sheet view opens (open-spreadsheets-in-app): the
+ *  extension decides the view, like a board's. Legacy `.xls` and current
+ *  `.xlsx` only; whether the bytes are a readable workbook is the viewer's
+ *  call, not this module's. */
+const SHEET_EXTENSIONS = new Set(['xlsx', 'xls'])
+
+/** Whether a vault path names an Excel workbook the sheet view opens. Any
+ *  `.xlsx` or `.xls` file, wherever it lives and in either case. */
+export function isSheetTarget(path: string): boolean {
+  return SHEET_EXTENSIONS.has(extensionOf(path))
+}
+
 /** Whether the browser shows these bytes in a window rather than downloading
  *  them: the branch the open gesture takes (spec: what opens follows the type). */
 export function isDisplayable(path: string): boolean {

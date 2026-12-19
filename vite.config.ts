@@ -63,7 +63,8 @@ export default defineConfig({
       manifest: {
         name: 'Folio',
         short_name: 'Folio',
-        description: 'A lightweight, local-first alternative to Logseq. Your Markdown folder is the database.',
+        description:
+          'A lightweight, local-first alternative to Logseq. Your Markdown folder is the database.',
         theme_color: '#1B365D',
         background_color: '#f5f4ed',
         display: 'standalone',
@@ -131,6 +132,13 @@ export default defineConfig({
           // never does, so the offline install carries neither engine.
           '**/mermaid-*.js',
           '**/mermaid-*.css',
+          // The spreadsheet viewer (open-spreadsheets-in-app) and the libraries
+          // it shares with the diagram engine ride their own lazy chunks: a
+          // vault with no spreadsheet or diagram never fetches them, and the
+          // offline install carries neither.
+          '**/sheets-*.js',
+          '**/sheets-*.css',
+          '**/lazy-shared-*.js',
         ],
         navigateFallback: `${base}index.html`,
       },
@@ -167,7 +175,23 @@ export default defineConfig({
                 /node_modules[\\/](?:react|react-dom|scheduler|dompurify|@floating-ui|lodash-es|clsx|nanoid)[\\/]/.test(
                   id,
                 ),
-              priority: 10,
+              priority: 100,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // Libraries both lazy engines reach (open-spreadsheets-in-app):
+              // the opencell viewer's chart vendor and the mermaid engine share
+              // these d3/es-toolkit packages. Giving them one neutral chunk keeps
+              // each engine out of the other's graph: opening a sheet fetches
+              // this chunk and the sheet chunk, never mermaid, and a diagram
+              // never fetches opencell. Higher priority than both engines claims
+              // the shared modules from either recursive capture.
+              name: 'lazy-shared',
+              test: (id: string) =>
+                /node_modules[\\/](?:d3-(?:array|color|ease|format|interpolate|path|scale|shape|time|time-format|timer)|internmap|es-toolkit)[\\/]/.test(
+                  id,
+                ),
+              priority: 90,
               includeDependenciesRecursively: false,
             },
             {
@@ -178,11 +202,13 @@ export default defineConfig({
               // takes them out of the board chunk, so opening one diagram does
               // not fetch the board editor; a shared library stays in `vendor`.
               name: 'mermaid',
-              // Below `vendor` and above `excalidraw`: below `vendor` so the
-              // libraries the app itself uses stay in the entry's chunk and the
-              // entry never imports this one, above `excalidraw` so the board's
-              // capture cannot claim a module the two engines share.
-              priority: 9,
+              // Below `vendor` and `lazy-shared` and above `excalidraw`: below
+              // `vendor` so the libraries the app itself uses stay in the
+              // entry's chunk and the entry never imports this one, below
+              // `lazy-shared` so the engine shares the d3/es-toolkit chunk with
+              // the sheet viewer rather than claiming it, above `excalidraw` so
+              // the board's capture cannot claim a module the two engines share.
+              priority: 80,
               // Everything the engine reaches rides with it, so a fence costs
               // one fetch, and mermaid's own module cycle (its diagram types and
               // its core import each other) stays inside one chunk instead of
@@ -194,12 +220,26 @@ export default defineConfig({
                 ),
             },
             {
+              // The spreadsheet viewer (open-spreadsheets-in-app): opencell, its
+              // Mantine/recharts dependencies, and the lazy runtime module that
+              // imports them. Higher than `excalidraw` so the board chunk cannot
+              // take a shared module, lower than `lazy-shared` and `vendor` so
+              // the d3/es-toolkit and React core stay in their own chunks.
+              name: 'sheets',
+              priority: 70,
+              includeDependenciesRecursively: true,
+              test: (id: string) =>
+                /node_modules[\\/](?:opencell|@mantine|recharts)[\\/]/.test(id) ||
+                /[\\/]src[\\/]editor[\\/]sheetRuntime\.ts$/.test(id),
+            },
+            {
               // The board editor, as one chunk: only the board fetches it, its
               // own modules import each other, and splitting that across chunks
               // made two chunks import each other. Everything only the board
               // reaches rides along; anything the engine also needs was claimed
-              // by the group above.
+              // by the groups above.
               name: 'excalidraw',
+              priority: 60,
               test: (id: string) => /node_modules[\\/]@excalidraw[\\/]/.test(id),
               includeDependenciesRecursively: true,
             },

@@ -451,9 +451,11 @@ export const Sidebar = memo(
         )
       }
       // Asset row (vault-assets): labelled by its path inside `assets/`, and a
-      // single button that opens the file. It carries no active marking — the
-      // open page is a page — and is never dimmed: a row exists only for a file
-      // the vault holds. It is also a drag source (drag-references-into-editor).
+      // single button that opens the file. It carries no active marking for an
+      // ordinary file — the open item is a page or a board — while an open
+      // spreadsheet's row is the open item and is marked active like a board's
+      // (open-spreadsheets-in-app). It is never dimmed: a row exists only for a
+      // file the vault holds. It is also a drag source (drag-references-into-editor).
       return (
         <li
           key={row.path}
@@ -464,6 +466,8 @@ export const Sidebar = memo(
           <button
             type="button"
             className={styles.row}
+            data-active={isActive || undefined}
+            aria-current={isActive ? 'page' : undefined}
             draggable
             onDragStart={(e) => writeDragRef(e.dataTransfer, { kind: 'asset', path: row.path })}
             onClick={() => onOpenAsset(row.path)}

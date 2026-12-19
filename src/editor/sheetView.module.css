@@ -1,0 +1,35 @@
+/* The sheet view's host (open-spreadsheets-in-app): fills the main pane the way
+   the board host and editor pane do. The viewer paints its own grid and chrome
+   inside, scoped through Mantine variables on the host. */
+.sheet {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--parchment);
+  color: var(--near-black);
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+.notice {
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--stone);
+}
+
+/* The viewer paints its selection outline and cell editor border with its own
+   blue inline styles. Map that chrome accent to the app's ink-blue (and the
+   editor surface/text to Folio's warm tokens) without touching the workbook's
+   own cell fills, fonts, or number formats. */
+.sheet :global([data-testid='selection']) {
+  border-color: var(--brand) !important;
+}
+
+.sheet :global(input[data-testid='editor']) {
+  border-color: var(--brand) !important;
+  background: var(--ivory) !important;
+  color: var(--near-black) !important;
+  font-family: inherit !important;
+}
