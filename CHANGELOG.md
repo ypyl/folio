@@ -5,6 +5,10 @@ Generated from the commit history by `npm run changelog`, so an entry exists for
 every `feat:` and `fix:` commit and for nothing else. The status bar's version
 badge reads this file.
 
+## v0.111.3 (2026-12-19)
+
+- a click below a diagram lands on the line under the pointer
+
 ## v0.111.2 (2026-12-19)
 
 - a selection can be replaced from inside it
@@ -160,7 +164,3 @@ badge reads this file.
 ## v0.92.0 (2026-11-11)
 
 - move the Logseq import to a repo script
-
-## v0.91.0 (2026-11-11)
-
-- enlarge the phone's text

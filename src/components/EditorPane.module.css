@@ -421,6 +421,16 @@
   padding: 1px 5px;
 }
 
+/* A diagram is a block widget in the text. CodeMirror measures a widget's border
+   box and not its vertical margins, so the shared margin made the height map sit
+   24px above the lines below it and clicks on a wrapped line's last visual line
+   landed one line lower. The editor's box carries the same spacing as padding,
+   which is inside the measured box; slides keep the shared margin. */
+.editor :global(.folio-diagram) {
+  margin: 0;
+  padding: 12px 0;
+}
+
 /* A GFM task item's checkbox (add-task-checkboxes, DESIGN.md — Tasks). The
    marker renders as the platform's own control, painted in brand ink through
    `accent-color`, so the checked state is the app's accent and the unchecked one

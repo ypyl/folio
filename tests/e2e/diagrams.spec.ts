@@ -131,6 +131,57 @@ test('a reference below a diagram still opens', async ({ page }) => {
   await expect(editor(page)).toContainText('Second page.')
 })
 
+// A diagram's box carries vertical margin. CodeMirror measures a block widget's
+// border box, not its margin, so the lines below the drawing sit 24px lower than
+// its height map says; a click on a wrapped line's last visual line then lands
+// on the next line. The editor's diagram box keeps its spacing as padding, which
+// is part of the measured box.
+test('a click below a diagram lands on the line the pointer is over', async ({ page }) => {
+  const wrapped = `- ${Array.from({ length: 24 }, (_, i) => `word${i}`).join(' ')} OMEGA`
+  await installVaultPicker(page)
+  await page.goto('/')
+  await seedVault(page, {
+    'pages/Flow.md': [
+      '# Flow',
+      '',
+      '```mermaid',
+      'flowchart TD',
+      '  A[Open vault] --> B[Draw]',
+      '```',
+      '',
+      wrapped,
+      '- NEXT-LINE-MARK',
+      '',
+    ].join('\n'),
+  })
+  await openVault(page)
+  await page.getByRole('button', { name: 'Flow' }).click()
+  await expect(page.locator('figure.folio-diagram[data-state="drawn"] svg')).toBeVisible({
+    timeout: 20_000,
+  })
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
+
+  const lastVisual = await page.evaluate(() => {
+    const line = [...document.querySelectorAll('.cm-line')].find((el) =>
+      el.textContent?.includes('OMEGA'),
+    )!
+    const range = document.createRange()
+    range.selectNodeContents(line)
+    const rects = [...range.getClientRects()]
+    return { count: rects.length, rect: rects[rects.length - 1]!.toJSON() }
+  })
+  expect(lastVisual.count).toBeGreaterThan(1)
+
+  const { x, y, height } = lastVisual.rect
+  await page.mouse.click(x + 4, y + height / 2)
+  await page.keyboard.press('Shift+End')
+  const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '')
+  expect(selected).toContain('OMEGA')
+  expect(selected).not.toContain('NEXT-LINE-MARK')
+})
+
 // A page that opens on its own diagram seeds the caret at the fence's first
 // character, which the reveal rule counts as outside it. The first press on the
 // drawing must still open it for editing (reported 2026-11-25: the first press
