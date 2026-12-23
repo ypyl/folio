@@ -521,7 +521,7 @@ const tableField = StateField.define<TableState>({
     if (!tr.docChanged) {
       const before = tr.startState.selection.main.head
       const flipped = value.entries.filter(
-        (entry) => insideFence(entry, before) !== insideFence(entry, caret),
+        (entry) => touches(entry, before) !== touches(entry, caret),
       )
       const frames = withFrames(value.entries, located)
       // Nothing the caret moved on or off, and no frame moved either: keep the

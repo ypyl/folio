@@ -198,6 +198,25 @@ describe('a GFM table renders as a table', () => {
     expect(el.textContent).toContain('| a | b |')
   })
 
+  it('shows the source when the caret lands on either table edge, and renders it again after', async () => {
+    const text = 'lead\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n'
+    const el = await open(text)
+    const view = (adapter as unknown as { view: EditorView }).view
+    const from = text.indexOf('| a | b |')
+    const to = text.trimEnd().length
+    // A press on a block widget resolves to one of its edges, not a position
+    // inside it. Both edges count as on the table, so a click reveals the source.
+    expect(el.querySelector('table')).not.toBeNull()
+    view.dispatch({ selection: { anchor: from } })
+    expect(el.querySelector('table')).toBeNull()
+    expect(el.textContent).toContain('| a | b |')
+    view.dispatch({ selection: { anchor: 0 } })
+    expect(el.querySelector('table')).not.toBeNull()
+    view.dispatch({ selection: { anchor: to } })
+    expect(el.querySelector('table')).toBeNull()
+    expect(el.textContent).toContain('| 1 | 2 |')
+  })
+
   it('keeps the pipe table as the document text', async () => {
     await open(doc)
     const changes: string[] = []

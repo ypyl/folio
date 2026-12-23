@@ -365,6 +365,29 @@ test('paste inserts the clipboard’s text literally', async ({ page }) => {
   await expect(editor(page)).toContainText('# Not a heading')
 })
 
+// openspec/specs/editing: a rendered table shows its Markdown source when
+// pressed, and renders again once the caret leaves it.
+test('a press on a rendered table shows its source', async ({ page }) => {
+  await installVaultPicker(page)
+  await page.goto('/')
+  const body = 'lead\n\n| Name | Count |\n| --- | ---: |\n| a | 1 |\n\ntail\n'
+  await seedVault(page, { 'pages/Table.md': body })
+  await openVault(page)
+  await page.getByRole('button', { name: 'Table', exact: true }).click()
+
+  const table = editor(page).locator('table')
+  await expect(table).toBeVisible()
+  await expect(editor(page)).not.toContainText('| Name | Count |')
+
+  // A press on the widget lands on a table edge; both edges count as on it.
+  await table.locator('td').first().click()
+  await expect(table).toHaveCount(0)
+  await expect(editor(page)).toContainText('| Name | Count |')
+
+  await page.keyboard.press('Control+Home')
+  await expect(editor(page).locator('table')).toBeVisible()
+})
+
 // openspec/specs/editing (warn-a-dirty-page-changed-elsewhere, released by
 // release-the-elsewhere-edit-signal): the elsewhere-edit signal names a page
 // whose unsaved edits started from text the file no longer holds, and its
