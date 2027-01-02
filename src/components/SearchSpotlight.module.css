@@ -1,0 +1,329 @@
+/* SearchSpotlight (replace-header-with-spotlight): a native modal dialog
+   holding the search input and its grouped results dropdown. The element owns
+   the top layer, the focus trap, and Escape; its ::backdrop is the token-derived
+   wash, and the dialog is a lifted --ivory surface with a whisper shadow
+   (DESIGN.md rule 4: shadows are reserved for floating surfaces such as dialogs). */
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100% - 32px));
+  max-height: 70vh;
+  /* Near the top, like the old scrim lane; UA dialog margin is centered. */
+  margin: 10vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  background: var(--ivory);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(20, 20, 19, 0.1); /* --near-black at low opacity */
+}
+
+/* The UA hides a closed dialog; the author `display` above would otherwise win
+   and leave it in the layout intercepting clicks. */
+.dialog:not([open]) {
+  display: none;
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--near-black) 32%, transparent);
+}
+
+.box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 12px;
+}
+
+/* The field wrapper is what the clear x is positioned against, so the x keeps
+   its offset from the input's own edge now that the match-case toggle shares
+   the row (match-case-search). */
+.field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Match-case toggle (match-case-search): a quiet square control at the row's
+   trailing edge. --stone at rest, --brand ink and the brand tint while pressed,
+   the clear x's warm-sand hover, and the app's focus ring. */
+.case {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--stone);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.case:hover {
+  background: var(--warm-sand);
+  color: var(--near-black);
+}
+
+.case:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--brand-tint);
+}
+
+.case[aria-pressed='true'] {
+  color: var(--brand);
+  background: var(--brand-tint);
+}
+
+.case:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.input {
+  width: 100%;
+  /* Right padding reserves room for the clear x overlaid on the field. */
+  padding: 10px 26px 10px 12px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--near-black);
+  background: var(--parchment);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.input::placeholder {
+  color: var(--stone);
+}
+
+.input:focus {
+  border-color: var(--brand);
+  outline: none;
+}
+
+.input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Clear x overlaid on the right edge of the input; present only while the
+   input has text (toggled via the hidden attribute). */
+.clear {
+  position: absolute;
+  top: 50%;
+  right: 18px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--stone);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--warm-sand);
+  color: var(--near-black);
+}
+
+.clear:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--brand-tint);
+}
+
+.clear[hidden] {
+  display: none;
+}
+
+.drop {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* The reserved scrollbar lane (scrollbar-gutter below) sits outside the
+     content box, so a row would stop 15px short of the edge. overflow-x: hidden
+     lets the rows reach into the lane (see --row-reach) and clips the overshoot
+     at the padding edge, so the highlight spans the full width. */
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-top: 1px solid var(--border-soft);
+  scrollbar-gutter: stable;
+  /* How far a row reaches past its content box, to fill the reserved lane. */
+  --row-reach: 32px;
+}
+
+/* The dropdown's bar: the app's own thumb in the reserved lane (DESIGN.md,
+   scroll regions), shown while the list can scroll. */
+.drop::-webkit-scrollbar {
+  background: transparent;
+}
+
+.drop::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.drop::-webkit-scrollbar-thumb {
+  background-color: var(--stone);
+  border: 4px solid transparent; /* inset the pill within the lane */
+  background-clip: content-box; /* paint only inside the transparent border */
+  border-radius: 999px;
+  min-height: 32px; /* a long match list still leaves something to grab */
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  width: calc(100% + var(--row-reach));
+  background: var(--ivory);
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--stone);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.item {
+  display: block;
+  width: calc(100% + var(--row-reach));
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  padding: 8px 12px;
+  cursor: pointer;
+  color: var(--near-black);
+}
+
+.item:hover,
+.item.active {
+  background: var(--warm-sand);
+}
+
+/* Operator rows (search operators): the empty-query command list. Icon, label,
+   and one-line description in the Mantine-spotlight shape, drawn with Kami
+   tokens — flat, hairline-divided, warm-sand on hover, like every other row. */
+.command {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + var(--row-reach));
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  padding: 10px 12px;
+  cursor: pointer;
+  color: var(--near-black);
+}
+
+.command:hover,
+.command.active {
+  background: var(--warm-sand);
+}
+
+.commandIcon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--stone);
+}
+
+.commandBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.commandLabel {
+  font-size: 14px;
+  color: var(--near-black);
+}
+
+.commandDesc {
+  font-size: 12px;
+  color: var(--olive);
+}
+
+.empty,
+.more {
+  padding: 14px 12px;
+  color: var(--stone);
+  font-size: 13px;
+}
+
+/* See-all pin row: a full-width command under the listbox. Reaches into the
+   reserved scrollbar lane like a result row (see `.drop`). */
+.more {
+  display: block;
+  width: calc(100% + var(--row-reach));
+  padding: 9px 12px;
+  border: 0;
+  border-top: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.more:hover {
+  background: var(--warm-sand);
+}
+
+/* The compact shell is touch-sized (make-the-app-usable-on-a-phone, DESIGN.md):
+   the match-case toggle and the clear control reach 44, the field gives up the
+   width they take (the input's right padding keeps its text out from under the
+   clear control), and every row in the dropdown is a 44px target. */
+@media (max-width: 640px) {
+  .case {
+    width: 48px;
+    height: 48px;
+  }
+
+  .clear {
+    width: 48px;
+    height: 48px;
+    right: 4px;
+  }
+
+  .input {
+    min-height: 48px;
+    padding-right: 56px;
+    font-size: 17px;
+  }
+
+  .item,
+  .command,
+  .more {
+    min-height: 48px;
+  }
+
+  .item {
+    font-size: 17px;
+  }
+
+  .commandLabel {
+    font-size: 17px;
+  }
+
+  .commandDesc,
+  .empty,
+  .more {
+    font-size: 15px;
+  }
+}

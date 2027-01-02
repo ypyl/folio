@@ -1,0 +1,309 @@
+/* App-level status frame (add-status-bar, ui-shell spec): a thin Kami bar
+   below the workspace — stone 12px metadata on parchment, hairline top
+   border, flat, no shadow. Flex layout: the path cluster leads, then the
+   status cluster; the vault stats pin to the far right via an auto margin on
+   the right side. The session navigation that used to lead the bar moved to
+   the sidebar's navigation row (move-nav-controls-to-the-sidebar). */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  /* Symmetric insets: the bar leads with the open item's name now that the
+     session navigation lives on the sidebar's JOURNAL row, so its leading text
+     sits on the same margin as the version at its trailing edge. */
+  padding: 4px 16px;
+  background: var(--parchment);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--stone);
+}
+
+/* Pin toggle (add-pinned-pages) lived here until add-row-context-menu moved
+   favoriting to a page row's context menu; the status bar no longer carries
+   the star. The Back, Forward, and Today controls' styles lived here until
+   move-nav-controls-to-the-sidebar moved them into the sidebar. */
+
+/* Path group (left): the open page's file path as inert segments. Fits its
+   content (no stretch, no artificial gap between directory text and the
+   trailing separator + file name); on narrow bars the directories ellipsize
+   first and the file name only shrinks when the wrapper is fully collapsed. */
+.path {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.crumbDirs {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crumbLast {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The page name as a control (reveal-open-page-in-files): it keeps the crumb's
+   text styling and gains only the affordances of a button, so the bar's color
+   and size are unchanged at rest. */
+.crumbReveal {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.crumbReveal:hover {
+  color: var(--brand);
+}
+
+.crumbReveal:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+.crumbSep {
+  flex-shrink: 0;
+}
+
+/* The path group's controls (reload-the-open-page-from-disk, copy-page-path):
+   20px squares at its edges, the reload before the crumb and the copy after it.
+   Each glyph is decoration in --stone, the app's metadata ink, and takes --brand
+   on hover and focus like the crumb's own control, so the bar keeps one
+   interactive color. They never shrink: a long path ellipsizes instead of hiding
+   a press. */
+.reload,
+.copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  line-height: 1;
+  color: var(--stone);
+  cursor: pointer;
+}
+
+.reload:hover,
+.reload:focus-visible,
+.copy:hover,
+.copy:focus-visible {
+  color: var(--brand);
+}
+
+.reload:focus-visible,
+.copy:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+/* Status text group: the save/indexing status text, immediately after the
+breadcrumb. No hairline between them: the bar's only vertical line is the
+leading column's edge (continue-rail-border-in-status-bar). */
+.center {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.statusText {
+  color: var(--stone);
+  white-space: nowrap;
+}
+
+/* The elsewhere-edit signal's label (warn-a-dirty-page-changed-elsewhere):
+   the status line as a control, in the crumb-control shape - no fill, no
+   border, the bar's own type, and brand text on hover and focus so it reads
+   as the one pressable fact in a row of metadata. */
+.statusControl {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--stone);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.statusControl:hover,
+.statusControl:focus-visible {
+  color: var(--brand);
+}
+
+/* Vault group (right side): the active vault's name and file count,
+   display-only. The auto left margin absorbs the middle space so the vault
+   pins to the bar's right edge. */
+.vault {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.vaultStatus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.vaultName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vaultCount {
+  color: var(--stone);
+  white-space: nowrap;
+}
+
+/* The running version (version-in-status-bar): build identity at the bar's
+   trailing edge, beside the vault's file count. Stone 12px like the rest of the
+   bar; the bar's own gap spaces it from the vault group. It is a button now
+   (show-recent-changes-from-the-version-badge), but it keeps the label's
+   treatment: no fill, no border, the bar's own type, and brand text on hover
+   and focus so it reads as the one control in a row of metadata. */
+.versionGroup {
+  position: relative;
+  display: flex;
+}
+
+.version {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--stone);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.version:hover,
+.version:focus-visible {
+  color: var(--brand);
+}
+
+/* The panel the badge opens. It floats above the bar's trailing edge by a fixed
+   offset from its own container, so no measurement, clamp, or portal is needed;
+   the bar sits at the shell's bottom, so the panel only ever covers the editor's
+   corner. A floating surface in the app's recipe (DESIGN.md, rule 4 and the
+   surfaces section): ivory fill, no closed border, 8px radius, whisper shadow. */
+.changes {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-height: 320px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ivory);
+  box-shadow: 0 4px 12px rgba(20, 20, 19, 0.1); /* --near-black at low opacity */
+}
+
+/* The heading sits outside the scrolling body, so the list's name stays in
+   view while its entries move. */
+.changesHeading {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--near-black);
+}
+
+/* A scroll region the app owns (DESIGN.md, "Scroll regions"): the lane is
+   reserved so entries keep their width once the list overflows, and the bar is
+   the app's own thin pill. `min-height: 0` lets the body shrink inside the
+   panel's max height rather than growing it. */
+.changesList {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* One version's changes: the version and the day lead, the changes sit under
+   them on native markers. The outer list is the scroll region, so its items
+   carry no marker of their own. */
+.changeGroup {
+  padding: 0;
+  list-style: none;
+}
+
+.changeGroup + .changeGroup {
+  margin-top: 8px;
+}
+
+.changeVersion {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--near-black);
+}
+
+.changeTexts {
+  margin: 0;
+  padding: 0 0 0 16px;
+}
+
+.changesList::-webkit-scrollbar,
+.changesList::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.changesList::-webkit-scrollbar-thumb {
+  background-color: var(--stone);
+  border: 4px solid transparent; /* inset the pill within the lane */
+  background-clip: content-box; /* paint only inside the transparent border */
+  border-radius: 999px;
+  min-height: 32px;
+}
+
+/* One change: its text, under the version heading that names its build.
+   Native list markers, brand coloured, the way the app's lists carry them. */
+.change {
+  padding: 2px 0;
+}
+
+.change::marker {
+  color: var(--brand);
+}
+
+.changeText {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dark-warm);
+}
+
+.changeDate {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--stone);
+}

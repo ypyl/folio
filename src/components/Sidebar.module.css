@@ -1,0 +1,372 @@
+.sidebar {
+  background: var(--ivory);
+  border-right: 1px solid var(--border);
+  /* Top aligned with the other workspace columns, and 4px on every side. */
+  padding: 4px;
+  min-width: 0;
+  /* A column of bands (add-asset-navigation, D5): Journal, then Files. The pane
+     scrolls only as a fallback — when even the sections' minimum heights cannot
+     fit — because normally the listing owns the scrolling, inside its own body.
+     The session navigation rides the Journal summary
+     (put-nav-controls-on-the-journal-header), so it adds no band. */
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  /* No reserved lane (drop-side-pane-gutters): the accordion bodies own the
+     scrolling, so a gutter here would sit empty on every ordinary window. The
+     fallback scroll keeps the platform's own bar rather than the app's thumb. */
+}
+
+/* A band that sizes to its content and never scrolls internally: the Journal
+   section (its height is bounded by the month grid). */
+.sectionFixed {
+  flex: 0 0 auto;
+}
+
+/* The session navigation (put-nav-controls-on-the-journal-header): Back,
+   Forward, and Today on the Journal section's summary row, at its trailing
+   edge. Stone at rest, brand on hover/focus, dimmed when unavailable. */
+.navRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.navControl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--stone);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.navControl:hover:not(:disabled),
+.navControl:focus-visible {
+  color: var(--brand);
+}
+
+.navControl:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -1px;
+}
+
+.navControl:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.navIcon {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+/* The labelled Today control: the icon controls' treatment with the label's own
+   width. Declared after .navControl so it wins on equal specificity. It speaks
+   in the controls' sentence case, not the summary label's uppercase, because it
+   is a control and not a section name. */
+.navControlLabel {
+  width: auto;
+  padding: 0 6px;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* At the compact breakpoint the sidebar is the navigation view, a touch
+   surface, so the row's three controls grow to the app bar's 44 by 44 target
+   (DESIGN.md "Touch targets and safe areas"). Same width as the shell's one
+   breakpoint; `compact.test.ts` fails on any other. */
+@media (max-width: 640px) {
+  .navControl {
+    width: 48px;
+    height: 48px;
+  }
+
+  /* The glyphs grow with their targets, matching the app bar's view icons, so a
+     48px button does not hold a pointer-sized drawing. */
+  .navIcon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .navControlLabel {
+    width: auto;
+    min-width: 48px;
+    padding: 0 12px;
+    font-size: 16px;
+  }
+}
+
+/* A band that shares the leftover height (add-asset-navigation, D5): collapsed
+   it is exactly its summary row, open it claims an equal share of what the
+   fixed bands leave, and its body scrolls. The floor keeps a short window from
+   collapsing a listing to nothing; when even the floors do not fit, the pane
+   itself scrolls. Chromium renders a details' content through
+   ::details-content, so the flex chain runs details -> ::details-content ->
+   body -> the scroll body. */
+.section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.section:not([open]) {
+  flex: 0 0 auto;
+}
+
+.section[open] {
+  flex: 1 1 0;
+  min-height: 120px;
+}
+
+.section > summary {
+  flex: 0 0 auto;
+}
+
+.section::details-content {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fillBody {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+/* The listing's own scroll region: the body scrolls, the list inside it is the
+   full scroll extent. Its padding is the section body's, moved here so it
+   scrolls with the rows. */
+.scrollBody {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  /* Reserve the scrollbar's lane (DESIGN.md, scroll regions) so a listing that
+     crosses its band's height does not shift its rows. A reserved gutter changes
+     a body's content width only, never its box, so the band measurement and the
+     listing window are untouched. */
+  scrollbar-gutter: stable;
+  padding: 2px 4px 14px;
+}
+
+/* The listing's bar, the app's thumb in the lane above (DESIGN.md, scroll
+   regions), shown while the body can scroll. */
+.scrollBody::-webkit-scrollbar {
+  background: transparent;
+}
+
+.scrollBody::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollBody::-webkit-scrollbar-thumb {
+  background-color: var(--stone);
+  border: 4px solid transparent; /* inset the pill within the lane */
+  background-clip: content-box; /* paint only inside the transparent border */
+  border-radius: 999px;
+  min-height: 32px; /* a long listing still leaves something to grab */
+}
+
+/* The listing is a list rather than a div (add-history-navigation, D5): every
+   rendered row reports its position and the listing's total size, so a windowed
+   listing is not read as a short one. The 2px gap between rows lives on the
+   item, not as a flex gap, so a row is exactly ROW_STRIDE tall and the spacers
+   standing in for skipped rows add up to the full scroll extent. */
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  padding-bottom: 2px;
+}
+
+.gap {
+  flex-shrink: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dark-warm);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--warm-sand);
+}
+
+.row[data-active] {
+  background: var(--brand-tint);
+  color: var(--near-black);
+}
+
+.rowText {
+  /* A block box is what makes the ellipsis apply: `overflow`/`text-overflow`
+     have no effect on a non-replaced inline, so a long name used to run past
+     the row (and its hover fill) instead of truncating. As a flex item it
+     needs `min-width: 0` so it can shrink below its content width. */
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Kind badge (merge-sidebar-sections): a board's `b`, an asset's `a`, leading
+   the label. A page — the default kind — carries none. Muted chip, so the
+   badge never competes with the title. */
+/* The reminder marker (release-reminders): a quiet trailing glyph on a page row
+   whose page has a rule. No fill and no second colour: the kind badge already
+   owns the warm-sand chip, so the reminder reads as a status mark beside it. */
+.reminderMark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  color: var(--stone);
+}
+
+.reminderMark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--warm-sand);
+  color: var(--stone);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* Pinned row (add-pinned-pages): marked by the row's own style — a bolder,
+   near-black title — never an icon or extra control (the toggle lives in
+   the status bar). Pinnedness is also exposed via data-pinned on the row
+   for tests/automation. The active row keeps its brand-tint background. */
+.rowPinned {
+  font-weight: 600;
+  color: var(--near-black);
+}
+
+/* Placeholder row (indexing-loading-state): sized to a real page row
+   (6px 8px padding + 14px text = 33px, 6px radius) so the Pages section
+   doesn't jump when the listing renders. */
+.skeletonRow {
+  width: 100%;
+  height: 33px;
+  border-radius: 6px;
+}
+
+/* Journal calendar placeholder (indexing-loading-state): mirrors the real
+   calendar's geometry — month bar, 10px weekday row, 28px day cells on the
+   6px/2px gaps — so the section stays the same size when it renders. */
+.calSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.calMonthBar {
+  width: 110px;
+  height: 20px;
+}
+
+.calWeekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  font-size: 10px;
+  color: var(--stone);
+  text-align: center;
+}
+
+.calGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.calDay {
+  height: 28px; /* a real day cell is min-height 28 with a 1px ring (border-box) */
+  border-radius: 6px;
+}
+
+/* The compact shell is touch-sized (make-the-app-usable-on-a-phone, DESIGN.md):
+   a listing row grows to 44, and the loading placeholders mirror their real
+   geometry so a section does not jump when it lands. The windowed listing's
+   row stride follows in `pageWindow.ts`, because the spacers standing in for
+   skipped rows have to add up to the same extent. */
+@media (max-width: 640px) {
+  .sidebar {
+    padding: 8px;
+  }
+
+  .row {
+    min-height: 56px;
+    font-size: 17px;
+  }
+
+  .rowText {
+    font-size: 17px;
+  }
+
+  .skeletonRow {
+    height: 56px;
+  }
+
+  .calDay {
+    height: 48px;
+  }
+
+  .calSkeleton {
+    margin-left: -8px;
+    margin-right: -8px;
+  }
+}
+
+/* Folded away (add-collapsible-sidebars): the pane must keep generating a box,
+   because a `display: none` grid item is skipped by auto-placement and every
+   later item shifts a column. `visibility: hidden` keeps its place (and takes
+   its descendants out of the tab order) while the zero-width track does the
+   hiding; padding and border go to zero so a border-box pane cannot overflow
+   its 0px track, and overflow is clipped in case anything still paints. */
+.collapsed {
+  visibility: hidden;
+  overflow: hidden;
+  padding: 0;
+  border-width: 0;
+}

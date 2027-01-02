@@ -1,0 +1,415 @@
+.panel {
+  background: var(--ivory);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  /* No reserved lane (drop-side-pane-gutters): the accordion bodies own the
+     scrolling, so a gutter here would sit empty on every ordinary window. The
+     fallback scroll keeps the platform's own bar. */
+  /* 4px on every side: top aligned with the other workspace columns. */
+  padding: 4px;
+  min-width: 0;
+  /* A column of bands (design D3): the three link sections share the leftover
+     height and each scrolls inside its own body, while the keyboard-shortcuts
+     footer sizes to its content at the bottom edge. The pane scrolls only as a
+     fallback — when even the sections' minimum heights cannot fit — the same
+     degradation path the sidebar has. */
+  display: flex;
+  flex-direction: column;
+}
+
+/* A band that shares the leftover height (design D3/D5): collapsed it is
+   exactly its summary row, open it claims an equal share of what the fixed
+   bands leave, and its body scrolls. The floor keeps a short window from
+   collapsing a listing to nothing. Chromium renders a details' content through
+   ::details-content, so the flex chain runs details -> ::details-content ->
+   body. */
+.section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.section:not([open]) {
+  flex: 0 0 auto;
+}
+
+.section[open] {
+  flex: 1 1 0;
+  min-height: 120px;
+}
+
+.section > summary {
+  flex: 0 0 auto;
+}
+
+.section::details-content {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The link sections as one group (bottom-align-collapsed-links): it takes the
+   panel's remaining height and pushes its collapsed rows to the bottom, so a
+   collapsed Backlinks or Forwardlinks sits directly above the
+   keyboard-shortcuts row instead of leaving a gap below it. An open section
+   still shares the height, because its flex grows inside the group. */
+.links {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* A closed band is exactly its summary row (DESIGN.md, columns of bands): it
+   stops claiming the leftover height, and the panel hands that height to
+   Contents below, which is what the ui-shell spec asks for when Links is
+   collapsed. Since collapse-links-by-default that is the panel's usual state,
+   so an empty band above the row would be the panel's usual look. */
+.links:has(details:not([open])) {
+  flex: 0 0 auto;
+}
+
+.panel:has(.links details:not([open])) .contents {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel:has(.links details:not([open])) .contentsBody {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+
+/* The section's own scroll region: the body scrolls and keeps `Accordion`'s
+   padding, so the rows' padding scrolls with them. */
+.fillBody {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable; /* DESIGN.md, scroll regions */
+}
+
+/* Each band body's bar: the app's own thumb in the reserved lane (DESIGN.md,
+   scroll regions), shown while the region can scroll. No `width` on
+   ::-webkit-scrollbar, so the lane keeps the platform's own width. The panel
+   itself reserves no lane (drop-side-pane-gutters) and so carries no thumb. */
+.fillBody::-webkit-scrollbar {
+  background: transparent;
+}
+
+.fillBody::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.fillBody::-webkit-scrollbar-thumb {
+  background-color: var(--stone);
+  border: 4px solid transparent; /* inset the pill within the lane */
+  background-clip: content-box; /* paint only inside the transparent border */
+  border-radius: 999px;
+  min-height: 32px; /* a long listing still leaves something to grab */
+}
+
+/* The Contents band (add-page-contents): size to its rows up to a cap, then
+   scroll, so a short outline never claims a share of the panel's height. It
+   does not join the link sections' height sharing. */
+.contents {
+  flex: 0 0 auto;
+}
+
+.contentsBody {
+  max-height: 40vh;
+  overflow-y: auto;
+  scrollbar-gutter: stable; /* DESIGN.md, scroll regions */
+}
+
+/* A Contents row (add-contents-tree): the level indent is on the row, so the
+   disclosure control sits at the heading's own indent. Inside it the label
+   button gives up the fixed width and horizontal padding `.row` carries for a
+   full-width listing row, and fills the space beside the control. */
+.contentRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.contentRow .row {
+  flex: 1 1 auto;
+  width: auto;
+  padding-left: 0;
+  padding-right: 8px;
+}
+
+/* The disclosure control (add-contents-tree): the same border-rotate chevron
+   the section summaries use, pointing right while collapsed and down while
+   expanded. A leaf gets an equal spacer so labels in one column align. */
+.disclosure,
+.disclosureSpacer {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--stone);
+  cursor: pointer;
+}
+
+.disclosure:hover {
+  color: var(--dark-warm);
+}
+
+.disclosure::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: -1px; /* optical centering of the rotated corner */
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); /* points right while collapsed */
+  transition: transform 0.15s;
+}
+
+.disclosure[aria-expanded='true']::after {
+  transform: rotate(45deg); /* points down while expanded */
+}
+
+/* Nested rows add no indent of their own: the level indent lives on each row,
+   so the tree changes which rows show, not how far they sit. */
+.contentChildren {
+  margin: 0;
+  padding: 0;
+}
+
+/* The whole-outline controls (add-contents-expand-collapse-all): quiet text
+   buttons on the panel's own surface, stuck to the body's top edge because a
+   long outline scrolls inside the capped body and they must stay reachable.
+   The fill is the panel surface, so rows pass beneath them cleanly. */
+/* The whole-outline controls on the CONTENTS summary row
+   (put-contents-controls-on-the-contents-header): they speak in the controls'
+   sentence case, not the summary label's uppercase, because they are controls
+   and not a section name — the Today label's treatment on the JOURNAL row. The
+   actions wrapper's negative block margin keeps the row at the label's height,
+   so a pair of text buttons costs no extra line. */
+.contentTool {
+  padding: 0 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--stone);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.contentTool:hover,
+.contentTool:focus-visible {
+  color: var(--brand);
+}
+
+.contentTool:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -1px;
+}
+
+/* When Links is collapsed it gives its height to Contents (grow-contents-when-
+   links-collapsed): Contents grows, its body drops the cap and fills, and the
+   collapsed Links summary keeps its place at the panel's bottom. Only while
+   Contents is itself open; a collapsed Contents stays exactly its summary row. */
+.panel:has(.links details:not([open])) .contents[open] {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Chromium renders an open details' content through ::details-content, so the
+   flex chain runs details -> ::details-content -> body, as the .section rules
+   do. */
+.panel:has(.links details:not([open])) .contents[open]::details-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel:has(.links details:not([open])) .contents[open] .contentsBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.panel:has(.links details:not([open])) .links {
+  flex: 0 0 auto;
+}
+
+/* The footer's auto margin would otherwise take the free space ahead of
+   Contents' grow; in this state it keeps its place at the bottom by order. */
+.panel:has(.links details:not([open])) .footer {
+  margin-top: 0;
+}
+
+.contentsBody::-webkit-scrollbar {
+  background: transparent;
+}
+
+.contentsBody::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.contentsBody::-webkit-scrollbar-thumb {
+  background-color: var(--stone);
+  border: 4px solid transparent; /* inset the pill within the lane */
+  background-clip: content-box; /* paint only inside the transparent border */
+  border-radius: 999px;
+  min-height: 32px;
+}
+
+/* Bottom-anchored keyboard-shortcuts section: the three bands above it claim
+   the leftover height, so this row lands on the panel's bottom edge by layout;
+   `position: sticky` keeps it there once an open reference makes the panel
+   itself scroll. The fill is the panel's own surface, so rows pass beneath it
+   cleanly — Kami allows no shadow on a surface that does not float. Opened, the
+   section is an ordinary in-flow block with no second scrolling area and no
+   height cap of its own. */
+.footer {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  background: var(--ivory);
+  flex-shrink: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dark-warm);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--warm-sand);
+}
+
+.row[data-active] {
+  background: var(--brand-tint);
+  color: var(--near-black);
+}
+
+/* An unmaterialized page (no file on disk yet): muted, still clickable. */
+.dimmed {
+  color: var(--stone);
+}
+
+/* The compact shell is touch-sized (make-the-app-usable-on-a-phone, DESIGN.md):
+   a panel row reaches 44, and so does the Contents tree's disclosure control —
+   its leaf spacer grows with it, so one heading depth still aligns with the
+   next. The two outline controls keep the summary's own height. */
+@media (max-width: 640px) {
+  .row {
+    min-height: 56px;
+    font-size: 17px;
+  }
+
+  .rowText {
+    font-size: 17px;
+  }
+
+  .disclosure,
+  .disclosureSpacer {
+    width: 48px;
+    height: 48px;
+  }
+
+  .contentTool {
+    min-height: 48px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 13px;
+  }
+}
+
+.rowText {
+  /* A block box is what makes the ellipsis apply: `overflow`/`text-overflow`
+     have no effect on a non-replaced inline, so a long name used to run past
+     the row (and its hover fill) instead of truncating. As a flex item it
+     needs `min-width: 0` so it can shrink below its content width. */
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Kind badge (merge-link-sections): the row's direction or file kind — a
+   backlink page `in`, a forwardlink page `out`, an asset `a`, a board `b`. The
+   box grows with the text so `in`/`out` are not clipped. Muted chip, so the
+   badge never competes with the title. */
+.badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--warm-sand);
+  color: var(--stone);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+/* Placeholder line (indexing-loading-state): sized to the placeholder copy
+   it replaces (13px text, 1.5 line-height ≈ 20px tall) so the section
+   doesn't jump when the copy renders. */
+.skeletonLine {
+  width: 60%;
+  height: 20px;
+  border-radius: 4px;
+}
+
+/* Folded away (add-collapsible-sidebars): `visibility: hidden` keeps the
+   pane's grid placement — a `display: none` item would be skipped, shifting
+   every later column — while taking its descendants out of the tab order. A
+   zero-width track does the hiding; padding and border go to zero so the
+   border-box panel cannot overflow that track. The component stays mounted, so
+   each section's open/closed state survives the round trip. */
+.collapsed {
+  visibility: hidden;
+  overflow: hidden;
+  padding: 0;
+  border-width: 0;
+}

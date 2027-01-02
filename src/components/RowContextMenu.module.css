@@ -1,0 +1,102 @@
+/* Page-row context menu (add-row-context-menu, row-context-menu spec).
+   Mirrors the editor's floating surfaces (DESIGN.md): the ivory fill carries
+   the surface, no border, 8px radius, whisper shadow. The component positions
+   it `fixed` from the invocation point and clamps it to the viewport. */
+.menu {
+  position: fixed;
+  z-index: 30; /* above the sidebar and its bands; below the search spotlight */
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--ivory);
+  box-shadow: 0 4px 12px rgba(20, 20, 19, 0.1); /* --deep-dark at low opacity */
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--near-black);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none; /* a press must not start a text selection */
+}
+
+/* An item's detail line (show-the-schedule-under-remove-reminder): the menu
+   heading's muted caption tone, one step smaller than the label, so the action
+   still leads and the detail reads as a caption rather than a second title. */
+.description {
+  color: var(--stone);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.01em;
+}
+
+.item:hover {
+  background: var(--warm-sand);
+}
+
+/* An unavailable item (disable-once-for-past-days) keeps its place and dims to
+   the tertiary text tone; DESIGN.md's disabled convention is a dimmed control,
+   not a hidden one. It gets no hover fill, because a press does nothing. */
+.item:disabled {
+  color: var(--stone);
+  background: none;
+  cursor: default;
+}
+
+/* Keyboard focus is visible (ui-shell spec): the same soft fill the pointer
+   hover gets, plus an ink-blue ring. */
+.item:focus-visible {
+  background: var(--warm-sand);
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+/* The compact shell is touch-sized (make-the-app-usable-on-a-phone, DESIGN.md):
+   a menu item is a 44px target, its label and description centered in it. */
+@media (max-width: 640px) {
+  .item {
+    min-height: 48px;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .description {
+    font-size: 13px;
+  }
+
+  .heading {
+    font-size: 13px;
+  }
+}
+
+/* An optional group name (add-reminder-menu-heading): a muted caption above the
+   items, so the menu reads as a named group. Not interactive: the items below
+   keep the keyboard model. */
+.heading {
+  padding: 4px 8px 2px;
+  color: var(--stone);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+/* The heading's group keeps the menu's column flow (add-reminder-menu-heading):
+   the items used to be the menu's direct flex children, so the wrapper must
+   carry the same direction or they fall inline. */
+.group {
+  display: flex;
+  flex-direction: column;
+}

@@ -1,0 +1,154 @@
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The compact grid takes the band's full width: the body pads 8px for the
+   listing, and seven columns at 44+ need that 16px back. The month controls
+   then sit 8px from the pane's edge, which the pane itself provides. */
+@media (max-width: 640px) {
+  .calendar {
+    margin-left: -8px;
+    margin-right: -8px;
+  }
+}
+
+/* ‹ label › across the section's full width (move-today-into-nav-controls):
+   the chevrons sit at the two ends and the month is centered between them.
+   The label's flex:1 box is symmetric — equally wide chevrons on both sides —
+   so its center is the panel's center, not just the space left over. */
+.monthGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.month {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--near-black);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Chevrons are squares sized like day cells (28px tall min in the grid):
+   same box, radius, ring space and hover as .day, so the header reads as
+   buttons on the calendar grid. Fixed square — a % of monthGroup would
+   resolve against its own auto width, not the grid. */
+.navBtn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent; /* ring space reserved, like .day */
+  border-radius: 6px;
+  background: transparent;
+  color: var(--stone);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  text-align: center;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.navBtn:hover {
+  background: var(--warm-sand);
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: 10px;
+  color: var(--stone);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.day {
+  min-height: 28px;
+  border: 1px solid transparent; /* ring space reserved for the open day */
+  border-radius: 6px;
+  background: transparent;
+  color: var(--stone);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.day:hover {
+  background: var(--warm-sand);
+}
+
+/* A day with a journal file on disk (design D3). */
+.marked {
+  background: var(--brand-tint);
+  color: var(--near-black);
+}
+
+.marked:hover {
+  background: var(--brand-tint);
+}
+
+/* The open day: ring only, marks nothing about file presence. */
+.open {
+  border-color: var(--brand);
+}
+
+/* Today's number emphasized in the accent. */
+.today {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+/* Neighbor-month cells: dimmed but still clickable days (design D2). */
+.dimmed {
+  /* Out-of-month days stay clickable days, so they keep the tertiary ink's
+     contrast (4.9:1 on parchment) and read as secondary by colour alone; the
+     old 0.55 opacity dropped them to 2.2:1, below the text floor. */
+  color: var(--stone);
+}
+
+/* The compact shell is touch-sized (make-the-app-usable-on-a-phone, DESIGN.md):
+   a day cell and the two month controls reach 44, which still fits six rows and
+   the header inside the navigation view's Journal band at a phone's width. The
+   2px column gap goes at this width so all seven cells can reach 44 on a 390px
+   screen; both rows carry it, so the weekdays stay over their columns. */
+@media (max-width: 640px) {
+  .navBtn {
+    width: 48px;
+    height: 48px;
+    font-size: 18px;
+  }
+
+  .day {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .weekday {
+    font-size: 12px;
+  }
+
+  .month {
+    font-size: 17px;
+  }
+
+  .weekdays,
+  .grid {
+    gap: 2px 0;
+  }
+}

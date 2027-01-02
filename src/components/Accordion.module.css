@@ -1,0 +1,97 @@
+.accordion {
+  border-bottom: 1px solid var(--border);
+}
+
+.accordion:last-child {
+  border-bottom: none;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--dark-warm);
+  cursor: pointer;
+  user-select: none;
+  list-style: none; /* hide native marker */
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A summary's own controls (put-nav-controls-on-the-journal-header): they sit at
+   the summary's trailing edge and they keep the row at its normal height instead
+   of growing it — the label, not the controls, keeps the row at one line. The
+   negative block margins pull the group's box back to the label's height; the
+   control itself overflows into the summary's own padding, which is transparent
+   and never clips. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  margin: -6px 0;
+  cursor: default;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The disclosure marker (lead-the-summary-with-its-disclosure-marker): the
+   summary's first item, ahead of its label, so the affordance reads before the
+   name and the row's trailing edge stays with the section's own controls. It is
+   a decoration — the summary row is the one disclosure control — and it is
+   shorter than the label, so it never sets the row's height. Collapsed it points
+   right; open it points down. */
+.summary::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--stone);
+  border-bottom: 1.5px solid var(--stone);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.accordion[open] .summary::before {
+  transform: rotate(45deg);
+}
+
+.body {
+  padding: 2px 4px 14px;
+}
+
+/* A closed section shows its summary and nothing of its body — not even the
+   body's own padding, which is what a content-visibility-hidden box keeps. The
+   sidebar's bands depend on this: a collapsed section is exactly one row. */
+.accordion:not([open]) .body {
+  display: none;
+}
+
+/* The compact shell's summaries are controls, so they are touch-sized
+   (make-the-app-usable-on-a-phone, DESIGN.md). The row grows; its own actions
+   keep the negative block margin that holds them inside it. */
+@media (max-width: 640px) {
+  .summary {
+    min-height: 48px;
+    font-size: 13px;
+  }
+
+  .body {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}

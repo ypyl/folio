@@ -1,0 +1,329 @@
+/* Folio — Kami design language (ADR-0011). Tokens are verbatim from DESIGN.md.
+   Base + shared utilities live here; per-component styles live in
+   *.module.css alongside each component. */
+
+:root {
+  /* Brand — the only chromatic color */
+  --brand: #1b365d;
+  --brand-light: #2d5a8a;
+
+  /* Surfaces — warm, never pure white */
+  --parchment: #f5f4ed;
+  --ivory: #faf9f5;
+  --inline-code-bg: #f0eee6;
+  --warm-sand: #e8e6dc;
+
+  /* Text — four levels, warm undertones */
+  --near-black: #141413;
+  --dark-warm: #3d3d3a;
+  --olive: #504e49;
+  --stone: #6b6a64;
+
+  /* Borders */
+  --border: #e8e6dc;
+  --border-soft: #e5e3d8;
+
+  /* Chromatic tints */
+  --chip-bg: #e4ecf5;
+  --brand-tint: #eef2f7;
+  /* The one sanctioned warning tint (DESIGN.md): the breaking-change badge and
+     the unsupported-browser warning, and nothing else. */
+  --breaking-bg: #f0e0d8;
+  --breaking-fg: #8b4513;
+
+  /* Workspace columns (ui-shell): the rail, strip, and pane widths the
+     workspace grid reads. The two `*-cur` values are the live widths the
+     collapse toggles zero (add-collapsible-sidebars). */
+  --rail-w: 56px;
+  --strip-w: 16px;
+  --sidebar-w: 264px;
+  --panel-w: 280px;
+
+  /* Smooth native details open/close (Chromium 129+; instant toggle otherwise) */
+  interpolate-size: allow-keywords;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: var(--near-black);
+  background: var(--parchment);
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  /* `dvh` rather than `svh` (add-compact-mobile-shell, design D7): the shell
+     tracks the height that is actually visible, so it follows the URL bar and
+     the on-screen keyboard. Identical on a desktop window. */
+  height: 100dvh;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* ---- App-level layout ---- */
+
+.app-shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 1fr auto; /* workspace, status bar (add-status-bar, replace-header-with-spotlight) */
+  /* Live pane widths (add-collapsible-sidebars, collapse-rail-with-sidebar):
+     one source of truth for the workspace grid. The left strip folds the rail
+     and the sidebar together; the right strip folds the meta panel. A collapsed
+     unit zeroes its track(s); the strip beside it stays and the editor grows. */
+  --rail-cur: var(--rail-w);
+  --sidebar-cur: var(--sidebar-w);
+  --panel-cur: var(--panel-w);
+}
+
+.app-shell.left-collapsed {
+  --rail-cur: 0px;
+  --sidebar-cur: 0px;
+}
+
+.app-shell.right-collapsed {
+  --panel-cur: 0px;
+}
+
+.workspace {
+  display: grid;
+  /* left strip, rail, sidebar, editor, panel, right strip
+     (add-collapsible-sidebars, collapse-rail-with-sidebar) */
+  grid-template-columns:
+    var(--strip-w) var(--rail-cur) var(--sidebar-cur) minmax(0, 1fr) var(--panel-cur)
+    var(--strip-w);
+  min-height: 0;
+}
+
+/* The three view regions (add-compact-mobile-shell): the navigation unit (rail
+   + sidebar), the main pane (editor, results, board, or import), and the meta
+   panel. At wide viewports each is `display: contents`, so the grid above sees
+   exactly the children it saw before these wrappers existed. On compact they
+   become the three stacked layers the media query below describes. */
+.view-layer {
+  display: contents;
+}
+
+/* ---- The compact composition (add-compact-mobile-shell) ----
+
+   One view at a time, at the breakpoint `src/compact.ts` owns. The content area
+   keeps a single cell and the three regions are stacked over it, so the editor
+   never changes box: it is hidden with `visibility` — which keeps the layout
+   and only leaves the tab order — rather than removed or resized, which would
+   make CodeMirror re-measure on every return and lose its undo history (D1). */
+@media (max-width: 640px) {
+  .app-shell {
+    /* The compact app bar's height, including the top inset: the bar is a
+       normal-flow child of the workspace, and the three view layers start
+       below it (make-the-phone-read-like-an-app). */
+    --compact-bar-h: calc(64px + env(safe-area-inset-top));
+  }
+
+  .workspace {
+    position: relative;
+    display: block;
+  }
+
+  .view-layer {
+    position: absolute;
+    inset: var(--compact-bar-h) 0 0 0;
+    /* Overrides the wide `display: contents`, which would otherwise leave a
+       layer with no box of its own and hoist its panes into the workspace. */
+    display: block;
+  }
+
+  /* The base layer, always shown and always full-size. A single-cell grid, so
+     whichever pane the main slot hosts — editor, results, board, import —
+     stretches to fill it exactly as it filled its wide grid column. */
+  .layer-main {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  /* Covered, so it leaves the tab order; `visibility` rather than
+     `display: none` so its box, and CodeMirror's measurement, stay put. */
+  .app-shell.view-nav .layer-main,
+  .app-shell.view-meta .layer-main {
+    visibility: hidden;
+  }
+
+  /* The navigation view: the wide grid's rail-then-sidebar columns, at the
+     shell's full width, so no pane needs a compact layout of its own. */
+  .layer-nav {
+    display: none;
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  }
+
+  .layer-meta {
+    display: none;
+  }
+
+  .layer-meta > * {
+    width: 100%;
+    height: 100%;
+  }
+
+  .app-shell.view-nav .layer-nav {
+    display: grid;
+  }
+
+  .app-shell.view-meta .layer-meta {
+    display: block;
+  }
+}
+
+/* ---- Shared utilities ---- */
+
+/* DESIGN.md: two button variants only */
+.btn-primary {
+  padding: 8px 16px;
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--ivory);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+
+.btn-primary:hover {
+  background: var(--brand-light);
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--warm-sand);
+  color: var(--dark-warm);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+
+.btn-secondary:hover {
+  border-color: var(--dark-warm);
+  transform: translateY(-1px);
+}
+
+/* The compact shell's controls are touch-sized (DESIGN.md "Touch targets and
+   safe areas"): the two variants keep their look and pad themselves out to the
+   minimum target, so the brand screen's actions are as easy to hit as the app
+   bar's (make-the-app-usable-on-a-phone). */
+@media (max-width: 640px) {
+  .btn-primary,
+  .btn-secondary {
+    min-height: 48px;
+    font-size: 17px;
+  }
+
+  .section-placeholder {
+    font-size: 15px;
+  }
+}
+
+.section-placeholder {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--stone);
+}
+
+/* Loading placeholder (indexing-loading-state): warm-gray fill on Kami
+   tokens, 8px radius, optional 4px-grid rhythm from the width/height
+   overrides in consuming modules. Subtle pulse is the only motion; it
+   stops for reduced-motion users. Never brand-colored, never a gradient. */
+.skeleton {
+  display: block;
+  border-radius: 8px;
+  background: var(--warm-sand);
+  animation: skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* A fenced mermaid block's drawing (add-mermaid-diagrams). Global, because the
+   pane and a slide both show one: the box takes the width it is given, scales a
+   wider drawing down to it, and never scrolls sideways (spec: a diagram fits the
+   pane's width). No fill, border, or radius — a drawing is content the page
+   drew, not chrome over it (DESIGN.md "Diagrams"). */
+.folio-diagram {
+  margin: 12px 0;
+  overflow: hidden; /* the scale below keeps this a safety net, not a scroll area */
+}
+
+.folio-diagram svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* While a drawing is on its way, the box holds the app's loading placeholder
+   (show-what-is-loading): the same warm fill and pulse as every other wait, at
+   the box's own height, so the page below it does not jump when the drawing
+   lands and the wait reads as work rather than as a gap. */
+.folio-diagram[data-state='waiting'],
+.folio-diagram[data-state='queued'],
+.folio-diagram[data-state='drawing'] {
+  min-height: 72px;
+}
+
+.folio-diagram-loading {
+  display: block;
+  width: 100%;
+  height: 96px;
+}
+
+/* A source the engine refuses reads as its own text — its Markdown, kept — under
+   one line saying it could not be drawn. */
+.folio-diagram-source {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--inline-code-bg);
+  color: var(--olive);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.folio-diagram-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--stone);
+}

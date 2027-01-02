@@ -1,0 +1,680 @@
+.pane {
+  background: var(--parchment);
+  overflow-y: auto;
+  /* Reserve the lane the scrollbar will occupy (DESIGN.md, scroll regions), so
+     growing a page past the pane's height does not reflow its text. The
+     language popup below opts out: its width comes from its content. */
+  scrollbar-gutter: stable;
+  min-width: 0;
+}
+
+/* The bar: the app's own thumb in the lane above (DESIGN.md, scroll regions).
+   It is shown while the pane can scroll — present whenever the document is
+   taller than the pane, absent when it is not. Deliberately no `width` on
+   ::-webkit-scrollbar, so the lane keeps the platform's own width and the
+   document's width is unchanged. */
+.pane::-webkit-scrollbar {
+  background: transparent;
+}
+
+.pane::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pane::-webkit-scrollbar-thumb {
+  background-color: var(--stone);
+  border: 4px solid transparent; /* inset the pill within the lane */
+  background-clip: content-box; /* paint only inside the transparent border */
+  border-radius: 999px;
+  min-height: 32px; /* a long document still leaves something to grab */
+}
+
+/* The demo's session-only rule (make-the-demo-notice-visible): a sticky strip
+   at the pane's top, so the warning stays read while the page scrolls beneath
+   it. Brand tint is the lightest sanctioned fill, and the Demo label carries
+   the only brand ink; it renders only for the demo. */
+.demoNotice {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--brand-tint);
+  border-bottom: 1px solid var(--border);
+  color: var(--dark-warm);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.demoNoticeLabel {
+  flex-shrink: 0;
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The brand screen (simplify-the-brand-screen): a hero, the actions it offers,
+   a scannable row of facts, and a quiet footer. The pane scrolls rather than
+   clips, and centering is the inner wrapper's `margin: auto` — `justify-content:
+   center` alone cuts the first band off once the content outgrows the pane. */
+.emptyState {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  /* The brand block outgrows a landscape phone, so this region does overflow on
+     a real target: it reserves the lane (steady-scroll-regions) and carries the
+     app's thumb (always-visible-scrollbars) rather than jumping when the bar
+     appears. */
+  scrollbar-gutter: stable;
+}
+
+.emptyState::-webkit-scrollbar {
+  background: transparent;
+}
+
+.emptyState::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.emptyState::-webkit-scrollbar-thumb {
+  background-color: var(--stone);
+  border: 4px solid transparent; /* inset the pill within the lane */
+  background-clip: content-box; /* paint only inside the transparent border */
+  border-radius: 999px;
+  min-height: 32px;
+}
+
+.emptyContent {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 32px 24px;
+}
+
+/* The hero: mark, headline, one sentence. The gap under the headline stays
+   smaller than the gap above it (DESIGN.md rule 7), so the sentence belongs to
+   what precedes it. */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 46ch;
+}
+
+.mark {
+  display: block;
+  width: 72px;
+  height: 72px;
+}
+
+/* The screen's headline: near-black and larger than the body, so the hierarchy
+   is carried by type rather than by the mark (ADR-0011 defers a type scale;
+   this stays inside today's screen-UI sizes). */
+.tagline {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--near-black);
+  /* A line long enough to wrap (the browser requirement) wraps inside a
+     readable measure and stays centred. */
+  text-align: center;
+  max-width: 46ch;
+}
+
+/* The unsupported-browser warning (highlight-the-browser-warning): the app's
+   one blocking warning, on the sanctioned warm warning tint. It is a card, not
+   a recolored tagline: icon, heading, and body read as a warning before the
+   sentence is read. */
+.browserWarning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 46ch;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--breaking-bg);
+  color: var(--breaking-fg);
+  text-align: left;
+}
+
+.browserWarningIcon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+}
+
+.browserWarningTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.browserWarningBody {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* The brand screen's introduction (add-landing-page-info): the app's one
+   sentence, under the headline, in secondary ink — the facts below it carry the
+   detail. */
+.description {
+  margin: 0;
+  font-size: 14px;
+  color: var(--dark-warm);
+  text-align: center;
+}
+
+/* The actions the screen offers (the guided demo, the Logseq import), directly
+   under the introduction so a returning user acts before reading the facts. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* What the app does (simplify-the-brand-screen): three labeled facts, read by
+   scanning. One row where the pane is wide enough for three columns, one column
+   where it is not, with no media query and no truncation. No icons: a glyph
+   would restate the label beside it (DESIGN.md rules 5 and 6). */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 16px 20px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.factLabel {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--near-black);
+}
+
+.factDetail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--stone);
+}
+
+/* The tour reference and the issue-reporting line (add-landing-page-info,
+   add-issue-report-note): the screen's quietest text, below the facts. */
+.footerNote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.footerLine {
+  margin: 0;
+  font-size: 12px;
+  color: var(--stone);
+  text-align: center;
+  /* Wider than the headline's measure: these two lines are one short sentence
+     each and read better unbroken. */
+  max-width: 56ch;
+}
+
+/* The app's one link treatment (DESIGN.md "Links"): brand ink, no underline,
+   hover tint. The repository link (add-github-link) is the footer's only control.
+   The negative inline margin cancels the padding, so the tint has its breathing
+   room without widening the sentence around the control — a punctuation mark
+   after the control then hugs its text instead of floating away from it
+   (simplify-the-brand-screen). */
+.repoLink {
+  margin: 0 -5px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.repoLink:hover {
+  background: var(--brand-tint);
+}
+
+/* Loading state (indexing-loading-state): replaces the empty hint while the
+   active folder's index builds. Top-left, aligned with the real document
+   surface (same padding as .document). The in-progress status is announced
+   in the status bar; the skeleton lines here are decorative only. */
+.loadingState {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 16px 48px 64px;
+}
+
+/* Document-mimicking lines: heading then body paragraphs on the 4px grid. */
+.skeletonDoc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.headingLine {
+  width: 45%;
+  height: 22px;
+  margin-bottom: 8px;
+}
+
+.bodyLine {
+  width: 100%;
+  height: 14px;
+}
+
+.bodyLineShort {
+  width: 70%;
+  height: 14px;
+}
+
+.document {
+  /* A symmetric reading gutter: the prose column keeps the same margin on both
+     sides now that the old left control lane is gone. */
+  padding: 4px 32px;
+  position: relative; /* a stable offset parent for floating-ui overlays */
+  /* The page owns the space below its content (click-below-to-continue): the
+     document box fills the pane so the editable surface can reach the pane's
+     bottom edge, which is where a user clicks to continue writing. The growth
+     is downward only — the fixed top padding and the first-child margin reset
+     below keep the first block on the shared start line. */
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The located block (frame-the-located-block; DESIGN.md — Search match): a frame
+   around the block's whole extent, so what a search found stays findable while it
+   is read. It does not fade, and it is replaced only by a later locate.
+
+   The frame is painted by an overlay rather than by the line's own box. An inset
+   shadow on the line sits under the line's content, so an opaque background on
+   top of it — a fenced block's fill, an image — hid the vertical edges wherever
+   the text was, and the frame read as a dashed outline with the sides broken on
+   every code line. The overlay is absolutely positioned, so it still adds no
+   layout, and it is inset a little past the line's box: the text is not flush
+   against the edge, and the sides of adjacent lines overlap into one continuous
+   edge. A border would grow the line's box and reflow the text, which the mark
+   may not do.
+
+   The sides sit on every line of the extent, and the two horizontal edges come
+   from the role classes, so a one-line block carries both roles and gets all
+   four edges. The radius is paint-only, so it costs no layout either. */
+.editor :global(.folio-search-hit) {
+  --folio-frame-top: 0 0 0 transparent;
+  --folio-frame-bottom: 0 0 0 transparent;
+  position: relative; /* the offset parent for the frame's overlay */
+}
+
+.editor :global(.folio-search-hit)::after {
+  content: '';
+  position: absolute;
+  inset: -3px -8px;
+  pointer-events: none;
+  box-shadow:
+    inset var(--folio-frame-top),
+    inset var(--folio-frame-bottom),
+    inset 1px 0 0 var(--brand),
+    inset -1px 0 0 var(--brand);
+}
+
+.editor :global(.folio-search-hit-first) {
+  --folio-frame-top: 0 1px 0 var(--brand);
+}
+
+.editor :global(.folio-search-hit-first)::after {
+  border-top-left-radius: 4px;
+  border-top-right-radius: 4px;
+}
+
+.editor :global(.folio-search-hit-last) {
+  --folio-frame-bottom: 0 -1px 0 var(--brand);
+}
+
+.editor :global(.folio-search-hit-last)::after {
+  border-bottom-left-radius: 4px;
+  border-bottom-right-radius: 4px;
+}
+
+/* The page surface (design D3): thin Kami-token theme over the editor's
+   generated markup. */
+.editor {
+  font-size: 15px;
+  color: var(--near-black);
+  /* Grows into the document box so the surface reaches the pane's bottom edge
+     (click-below-to-continue). */
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* The same hint on the Markdown-source surface (swap-editor-to-codemirror-live-
+   preview): an empty document is one empty line, so the hint renders before it
+   through the same inherited variable, and the surface grows to the pane's
+   bottom edge so a click below the last line still lands in the document. */
+.editor[data-empty] :global(.cm-content)::before {
+  content: var(--placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--stone);
+}
+
+.editor :global(.cm-editor) {
+  flex: 1;
+  min-height: 8em;
+}
+
+.editor :global(a) {
+  color: var(--brand);
+  text-decoration: none;
+}
+
+/* Reference badges (add-reference-badges): a presentational chip over the
+   literal `#word` / `#[[Page]]` text, clickable to open the target (plain
+   click, or Mod+Enter with the caret inside). The text stays selectable — only
+   the paint changes. There is deliberately no caret/selection rule: the badge
+   is a function of the document, so it never repaints as the caret moves. */
+.editor :global(.ref) {
+  background: var(--chip-bg);
+  color: var(--brand);
+  border-radius: 4px;
+  padding: 0 3px; /* horizontal only: the badge must not change line height */
+  cursor: pointer;
+}
+
+.editor :global(.ref:hover) {
+  background: var(--brand-tint); /* hover lightens (DESIGN links) */
+}
+
+.editor :global(code) {
+  background: var(--inline-code-bg); /* fill only, no border (DESIGN code) */
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+/* A diagram is a block widget in the text. CodeMirror measures a widget's border
+   box and not its vertical margins, so the shared margin made the height map sit
+   24px above the lines below it and clicks on a wrapped line's last visual line
+   landed one line lower. The editor's box carries the same spacing as padding,
+   which is inside the measured box; slides keep the shared margin. */
+.editor :global(.folio-diagram) {
+  margin: 0;
+  padding: 12px 0;
+}
+
+/* A GFM task item's checkbox (add-task-checkboxes, DESIGN.md — Tasks). The
+   marker renders as the platform's own control, painted in brand ink through
+   `accent-color`, so the checked state is the app's accent and the unchecked one
+   keeps the platform's neutral box. The box sits on the text's baseline with the
+   marker's own trailing space left as the gap to the item's text: no chip, no
+   extra padding, and nothing that changes the line's height. */
+.editor :global(.folio-task) {
+  width: 14px;
+  height: 14px;
+  margin: 0; /* the space after the marker is the gap */
+  vertical-align: -2px;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
+/* Vault images (fit-vault-images-to-pane, DESIGN.md — Images). The node view
+   renders the wrapper; an image that resolved from the vault is shown at the
+   pane's content width — wide images scale down, narrow ones keep their own
+   size (`max-width` never stretches), and the aspect ratio stays the image's
+   own. `inline-block` + `position: relative` make the wrapper the image's box,
+   so the control can sit in a corner without anything being measured. */
+.editor :global(.folio-image) {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.editor :global(.folio-image > img) {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Expanded: the image's own width, and the pane scrolls to it. The wrapper's
+   cap lifts with the image's, or the box the control is positioned against
+   would stop at the pane and leave the control behind the image's edge. */
+.editor :global(.folio-image[data-expanded]),
+.editor :global(.folio-image[data-expanded] > img) {
+  max-width: none;
+}
+
+/* The expand/collapse control: the table handle's recipe — an ivory chip that
+   appears on the thing it acts on. `opacity`, not `display` or `visibility`,
+   is what keeps it in the tab order: a control that can never be reached by
+   keyboard is not a control. It stays visible while the image is expanded
+   (there is no pointer near a picture wider than the pane once scrolled). */
+.editor :global(.folio-image-control) {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: var(--ivory);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--stone);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+/* Only an image whose bytes arrived carries a control: the node view renders
+   one for every vault reference, and `data-resolved` is what the pane's
+   resolution pass sets when its read succeeded and clears when it releases the
+   bytes. A path the vault cannot resolve therefore has none, not an invisible
+   one, and a released off-screen image shows none while it is out of view. */
+.editor :global(.folio-image:not([data-resolved]) > .folio-image-control) {
+  display: none;
+}
+
+.editor :global(.folio-image:hover > .folio-image-control),
+.editor :global(.folio-image:focus-within > .folio-image-control),
+.editor :global(.folio-image[data-expanded] > .folio-image-control) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.editor :global(.folio-image-control:hover) {
+  background: var(--warm-sand);
+  color: var(--brand);
+}
+
+/* The compact shell is touch-sized (make-the-app-usable-on-a-phone, DESIGN.md):
+   a phone has no pointer to hover the control out with, and an image expanded
+   past the pane can only be panned sideways, so the fitted size is the only
+   size the control is offered. The drawing and the expanded state stay as they
+   are for a window that crosses back over the breakpoint. */
+@media (max-width: 640px) {
+  .editor :global(.folio-image-control) {
+    display: none;
+  }
+}
+
+.editor :global(.folio-image-control svg) {
+  width: 12px;
+  height: 12px;
+}
+
+/* A located block whose lines are replaced by the table widget
+   (frame-the-located-block): the frame rides on the table itself, because a
+   replaced table has no line element for the frame's line decorations to land
+   on. An outline paints outside the box and joins no layout, so the table's own
+   grid and its column widths stay exactly where they were. */
+.editor :global(.folio-table-framed) {
+  outline: 1px solid var(--brand);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+
+.editor :global(table) {
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.editor :global(th),
+.editor :global(td) {
+  /* The grid and the frame come from one rule: `border-collapse` merges the
+     adjacent edges into single lines (DESIGN tables). */
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  /* A floor under the column width. A column is only as wide as its widest
+     cell, and a table the user just inserted is empty in every cell, so
+     without this the columns collapse to their padding (measured: 12px) and
+     the table is a sliver with nothing to aim a click at. Sized in rem so
+     header cells (12px type) and body cells (15px) floor alike. */
+  min-width: 5rem;
+}
+
+.editor :global(th) {
+  font-weight: 600;
+  color: var(--dark-warm);
+  background: var(--warm-sand); /* the header reads apart from the body */
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* The reference-completion popup (style-completion-popup, DESIGN.md — floating
+   surfaces): CodeMirror renders it, so it starts as the library's stock tooltip
+   (cool-gray fill, a `#bbb` border, a monospace list, a `#17c` active row).
+   Here it takes the app's own floating-surface recipe — the same one the row
+   context menu and the code block's language picker carry — so the popup reads
+   as Folio chrome rather than the editor's. The `.cm-editor` ancestor raises
+   each selector above CodeMirror's own base theme, whose `&light` rules are
+   otherwise a specificity tie that source order would decide. Every rule stays
+   scoped under `.cm-tooltip-autocomplete`: `.cm-tooltip` is also the library's
+   generic tooltip, which nothing else in this app opens. */
+.editor :global(.cm-editor .cm-tooltip.cm-tooltip-autocomplete) {
+  background: var(--ivory);
+  border: 0;
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 4px 12px rgba(20, 20, 19, 0.1); /* --near-black at low opacity */
+}
+
+/* The list keeps CodeMirror's own width and height bounds (content-sized, a
+   long list scrolls) and the platform's scrollbar: an overlay whose width comes
+   from its content opts out of the reserved lane and the app thumb (DESIGN.md,
+   scroll regions), as the language picker already does. Only the type changes —
+   the app's UI font in place of the library's monospace. */
+.editor :global(.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul) {
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* A row: the app's menu-row recipe, so a candidate reads like every other
+   list entry in the app. Nothing else is added to it; the name is the content. */
+.editor :global(.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li) {
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--near-black);
+  line-height: 1.4;
+}
+
+/* The active row is the app's warm interactive fill, the same treatment the
+   search dropdown and the context menu give theirs. Ink-blue is the app's one
+   accent and stays out of a list row. */
+.editor :global(.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li:hover),
+.editor :global(.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]) {
+  background: var(--warm-sand);
+  color: var(--near-black);
+}
+
+/* The compact shell's phone scale (make-the-phone-read-like-an-app): the brand
+   screen and the editor carry the same readable sizes the app's other phone
+   surfaces do. The editor's base size comes from two places (the wrapper's
+   font-size and the CodeMirror theme's root), so both are raised here, and the
+   headings follow at 1.25em. The wide composition keeps its 15px surface. */
+@media (max-width: 640px) {
+  .editor {
+    font-size: 18px;
+  }
+
+  .editor :global(.cm-editor) {
+    font-size: 18px;
+  }
+
+  .editor :global(.folio-cm-heading) {
+    font-size: 1.3em;
+  }
+
+  .demoNotice {
+    font-size: 15px;
+  }
+
+  .demoNoticeLabel {
+    font-size: 13px;
+  }
+
+  .description {
+    font-size: 17px;
+  }
+
+  /* The brand block is fit-content in a column flex parent; at the phone width
+     the 16px copy and the three-column facts would push it past the pane and
+     clip the trailing edge. Pin it to the pane and let its children wrap. */
+  .emptyContent {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .factLabel {
+    font-size: 15px;
+  }
+
+  .factDetail {
+    font-size: 14px;
+  }
+
+  .footerLine {
+    font-size: 14px;
+  }
+
+  .browserWarningTitle {
+    font-size: 16px;
+  }
+
+  .browserWarningBody {
+    font-size: 15px;
+  }
+}

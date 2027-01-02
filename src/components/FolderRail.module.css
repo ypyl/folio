@@ -1,0 +1,330 @@
+/* Folder rail (D3): 56px leading column of opened folders. Warm parchment
+   surfaces, brand-only accents — no per-folder hues (ui-shell: Kami palette
+   only). The + shares the add-button look from DESIGN.md's secondary style. */
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 4px; /* top aligned with the other workspace columns */
+  background: var(--ivory);
+  border-right: 1px solid var(--border);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  width: 56px;
+  box-sizing: border-box;
+}
+
+/* Folded away with the left navigation (collapse-rail-with-sidebar): keeps its
+   grid slot because a `display: none` item is skipped by auto-placement, so
+   `visibility: hidden` hides it and takes its controls out of the tab order
+   while the zero-width track collapses it. Mirrors Sidebar.module.css. */
+.collapsed {
+  visibility: hidden;
+  overflow: hidden;
+  padding: 0;
+  border-width: 0;
+}
+
+.brand,
+.search,
+.add,
+.avatar,
+.feedback,
+.tour,
+.prerelease {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* Brand: the rail's home control, mark only (the 56px column has no room for
+   the wordmark). Flat — no fill, no border; the mark carries the brand. */
+.brand {
+  background: transparent;
+  border: none;
+}
+
+.mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
+/* Search trigger: a plain ink-blue glyph on a warm surface, matching the rail's
+   other controls. Disabled while no vault is usable (search spec). */
+.search {
+  border: 1px solid var(--border);
+  background: var(--ivory);
+  color: var(--dark-warm);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.search:hover:not(:disabled) {
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+.search:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.searchIcon {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+/* The rail's foot: the bottom group, held to the rail's bottom edge with the
+   meta panel footer's recipe (`margin-top: auto` + sticky) so a long folder
+   list scrolling above it never pushes it out of reach. The fill is the
+   rail's own `--ivory`, so rows pass beneath it cleanly. */
+.railFoot {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  background: var(--ivory);
+}
+
+/* The bottom group holds the prerelease switch followed by one slot control —
+   the demo's tour, otherwise the feedback anchor. */
+.railBottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The prerelease switch (restored for open-html-files-in-app): the search
+   trigger's surface, with the ink-blue accent while the mode is on, so the
+   state is visible. */
+.prerelease {
+  border: 1px solid var(--border);
+  background: var(--ivory);
+  color: var(--dark-warm);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.prerelease:hover {
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+.prerelease[aria-pressed='true'] {
+  background: var(--brand-tint);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.prereleaseIcon {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+/* Feedback control (add-a-feedback-control): a link out to the issue tracker,
+   on the tour control's own surface so it reads as a rail control rather than a
+   second accent. It sits above the tour control, which stays the last one. */
+.feedback {
+  border: 1px solid var(--border);
+  background: var(--ivory);
+  color: var(--dark-warm);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.feedback:hover {
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+/* The speech bubble, drawn in the search trigger's stroke style: a 20px glyph
+   in the rail's ink, so the control needs no word. */
+.feedbackIcon {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+/* Tour control (add-app-tour): the rail's last control, on the search
+   trigger's own surface so it reads as a rail control rather than a second
+   accent. It sits in the bottom group below. */
+.tour {
+  border: 1px solid var(--border);
+  background: var(--ivory);
+  color: var(--dark-warm);
+  font-size: 18px;
+  line-height: 1;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.tour:hover {
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+/* Add: dashed outline, quiet — the rail's primary action. */
+.add {
+  background: transparent;
+  border: 1px dashed var(--border);
+  color: var(--stone);
+  font-size: 20px;
+  line-height: 1;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.add:hover {
+  border-color: var(--dark-warm);
+  color: var(--dark-warm);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Entry: a positioned 40px box holding the switch avatar and its corner
+   close badge as siblings (a button must not nest a button). */
+.entry {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
+
+/* Avatar: the folder's first letter on a warm surface; the active folder is
+   marked with a brand ring (the only chromatic accent). */
+.avatar {
+  position: relative;
+  border: 1px solid var(--border);
+  background: var(--warm-sand);
+  color: var(--dark-warm);
+  transition: background 0.15s;
+}
+
+.avatar:hover {
+  background: var(--brand-tint);
+}
+
+.avatar.active {
+  box-shadow: 0 0 0 2px var(--brand);
+}
+
+/* Pending permission: hollow ring — re-grant happens on click, no re-pick. */
+.avatar.pending {
+  background: transparent;
+  border-style: dashed;
+  color: var(--stone);
+}
+
+.letter {
+  font-size: 15px;
+  font-weight: 700;
+  user-select: none;
+}
+
+/* Close (×) badge: the always-visible inverse of the rail's add control.
+   Neutral Kami surface + stone icon — ink-blue stays the only accent. */
+.close {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--warm-sand);
+  color: var(--stone);
+  font-size: 12px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.close:hover {
+  color: var(--dark-warm);
+  border-color: var(--dark-warm);
+}
+
+/* The compact shell is touch-sized (make-the-phone-read-like-an-app): the rail
+   is 56px with a 4px inset, so its controls and the folder entries fill 48, and
+   the close badge keeps its 18px mark while the corner it sits in answers to
+   48. */
+@media (max-width: 640px) {
+  .rail {
+    padding: 4px;
+  }
+
+  .brand,
+  .search,
+  .add,
+  .avatar,
+  .feedback,
+  .tour,
+  .prerelease {
+    width: 48px;
+    height: 48px;
+  }
+
+  .entry {
+    width: 48px;
+    height: 48px;
+  }
+
+  .letter {
+    font-size: 17px;
+  }
+
+  .searchIcon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .feedbackIcon,
+  .prereleaseIcon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .close::before {
+    content: '';
+    position: absolute;
+    /* The badge's 18px box is the border box, so its padding box (what an
+       absolutely positioned child is measured against) is 16px; -16 makes the
+       transparent hit area 48. */
+    inset: -16px;
+    border-radius: 50%;
+  }
+}
